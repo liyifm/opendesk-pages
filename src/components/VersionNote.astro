@@ -17,21 +17,38 @@ interface Props {
 const { since } = Astro.props;
 ---
 
-<span class="version-note"><slot />从 OpenDesk {since} 版本开始支持</span>
+<span class="version-note"><span class="version-note-dot" aria-hidden="true"></span><slot />从 OpenDesk <strong class="version-note-v">{since}</strong> 版本开始支持</span>
 
 <style>
+  /* 小尺寸圆角芯片：弱化底色与描边，靠信息密度而非块面表达「元信息」属性 */
   .version-note {
     display: inline-flex;
-    align-items: center;
-    margin: 0.35rem 0 1.1rem;
-    padding: 0.2rem 0.7rem;
-    border: 1px solid color-mix(in srgb, var(--sl-color-accent) 40%, transparent);
+    align-items: baseline;
+    gap: 0.5rem;
+    margin: 0.5rem 0 0.5rem;
+    padding: 0.2rem 0.7rem 0.2rem 0.6rem;
+    border-radius: 0.375rem;
+    border: 1px solid color-mix(in srgb, var(--sl-color-accent) 24%, transparent);
+    background: color-mix(in srgb, var(--sl-color-accent) 6%, var(--sl-color-bg));
+    color: color-mix(in srgb, var(--sl-color-text-accent) 78%, var(--sl-color-text));
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    line-height: 1.65;
+  }
+
+  .version-note-dot {
+    flex: none;
+    align-self: center;
+    width: 0.375rem;
+    height: 0.375rem;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--sl-color-accent) 10%, var(--sl-color-bg));
+    background: color-mix(in srgb, var(--sl-color-accent) 65%, var(--sl-color-text-accent));
+  }
+
+  .version-note-v {
+    font-weight: 650;
     color: var(--sl-color-text-accent);
-    font-size: 0.85rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
   }
 </style>

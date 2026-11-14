@@ -1,11 +1,14 @@
 ---
 title: "在插件中添加 Skills"
-description: "在插件中注册可由用户或模型调用的 Skill 说明，支持动态注册与标准 SKILL.md 静态声明"
+description: "在插件中注册 Skill，并为 Skill 挂载内部工具与内部 MCP server"
 ---
 
-Skill 插件把一组可由用户或模型调用的说明注册到 pluginMgr bundle。
+import VersionNote from '../../../../../components/VersionNote.astro';
 
-## PluginSkillDefinition 参数
+Skill 插件把一组可由用户或模型调用的说明注册到 pluginMgr bundle，并可以为每个 Skill 挂载
+内部工具与内部 MCP server。
+
+## PluginSkillDefinition 类型定义
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
@@ -16,8 +19,10 @@ Skill 插件把一组可由用户或模型调用的说明注册到 pluginMgr bun
 | `frontmatter` | `object` | 否 | 额外 frontmatter；name 和 description 由顶层字段覆盖 |
 | `userInvocable` | `boolean` | 否 | 是否允许用户直接调用 |
 | `modelInvocable` | `boolean` | 否 | 是否允许模型调用 |
+| `tools` | `ToolDefinition[]` | 否 | Skill 自带的内部工具（0.4.2 起），随正文渐进式披露，详见[挂载独立工具](#挂载独立工具) |
+| `mcps` | `PluginMcpServerDefinition[]` | 否 | 挂在 Skill 名下的内部 MCP server（0.4.2 起），详见[挂载 MCP 服务器](#挂载-mcp-服务器) |
 
-## 依赖 SDK 的 Skill 示例
+## 在插件中注册一个 Skill
 
 ~~~js
 import { definePlugin } from '@bitclub.ai/opendesk-plugin-sdk';
@@ -42,32 +47,14 @@ export default definePlugin({
 });
 ~~~
 
-## 不依赖 SDK 的 Skill 示例
+不依赖 SDK 时，入口导出普通对象即可，字段与上面的示例完全相同。`setup` 可以返回清理函数或
+`PluginRegistration`；插件停用、重载或宿主退出时会释放注册项。
 
-~~~js
-export default {
-  id: 'review-skills',
-  capabilities: ['skill'],
-  setup(ctx) {
-    return ctx.skills.register({
-      name: 'review-code',
-      description: 'Review the requested code change',
-      body: [
-        '# Review Code',
-        '',
-        'Inspect the requested change and report correctness, security and test findings.'
-      ].join('\n'),
-      directory: './skills/review-code',
-      userInvocable: true,
-      modelInvocable: true
-    });
-  }
-};
-~~~
+## 基于已有的 SKILL.md 或 Skill 目录批量注册
 
-## 使用标准 SKILL.md 静态声明
-
-如果 Skill 已经以标准 `SKILL.md` 存在，更适合使用 manifest 静态声明（详见[插件结构概述](/docs/dev/plugins/)中的 `resources.skills` 解析规则）：
+如果 Skill 已经以标准 `SKILL.md` 存在，更适合使用 manifest 的 `resources.skills` 静态声明。
+声明的路径是一个目录，宿主会批量注册目录下找到的所有 SKILL.md（详见
+[插件结构概述](/docs/dev/plugins/)中的 `resources.skills` 解析规则）：
 
 ~~~json
 {
@@ -82,6 +69,131 @@ export default {
 }
 ~~~
 
-静态声明与 SDK 无关。入口 `setup` 可以为空，但仍必须存在并导出合法插件对象。
+静态声明与 SDK 无关。入口 `setup` 可以为空，但仍必须存在并导出合法插件对象。frontmatter 的
+`name`、`description` 与 `user-invocable`、`disable-model-invocation` 开关会映射为
+PluginSkillDefinition 的对应字段。
 
-使用标准 `SKILL.md` 并希望连同脚本、模板、references 等资源原样发布时，优先使用 `resources.skills`；Skill 内容需要按插件配置动态生成、需要条件注册，或只存在于代码字符串中时，使用 `ctx.skills.register`。同一个 Skill 不要同时使用两种方式注册，否则会因 资源名称冲突使插件激活失败。
+使用标准 `SKILL.md` 并希望连同脚本、模板、references 等资源原样发布时，优先使用 `resources.skills`；
+Skill 内容需要按插件配置动态生成、需要条件注册，或只存在于代码字符串中时，使用 `ctx.skills.register`。
+同一个 Skill 不要同时使用两种方式注册，否则会因资源名称冲突使插件激活失败。
+
+注意：静态声明的 SKILL.md **不支持** `tools` 与 `mcps` 字段——`tools` 依赖插件代码实现；
+需要为静态 Skill 挂载工具时，改为在 `setup` 中用 `ctx.skills.register` 动态注册。
+
+## 在注册的 Skill 中挂载工具
+
+<VersionNote since="0.4.2"></VersionNote>
+
+为了节约上下文使用，通常我们不建议直接通过插件注册过多的工具或 MCP 服务器，因为它们原生不支持渐进式暴露机制。
+除了特别常用的工具之外，我们建议将工具和 MCP 服务器挂载到 Skill 中，也就是说只有这个 Skill 被引用时才将工具暴露到模型上下文。
+这可以显著缓解上下文占用。
+
+### 渐进式披露模型
+
+Skill 自带的内部工具不走 `ctx.tools.register`，不占用任务顶层工具位，而是随 Skill 正文渐进式披露：
+
+1. 模型在可用技能列表中看到该 Skill（frontmatter 的 name 与 description）。
+2. 模型调用 `LoadSkill` 加载 Skill，加载后的正文末尾出现 `<tools>` 清单，逐个列出内部工具的
+   名字、描述与参数 Schema。
+3. 模型调用 `CallSkillTool`（参数 `bundleName`、`skillName`、`toolName`、`arguments`）按名执行。
+
+`bundleName` 加 `skillName` 已经承担了命名空间，因此 `toolName` 使用工具本名，不会出现插件 id。
+同一 Skill 内工具名必须唯一；不同 Skill 之间的重名互不影响，由 skillName 维度区分。
+
+### 挂载独立工具
+
+`tools` 字段是插件代码实现的函数工具，结构与 `ctx.tools.register` 的工具定义一致
+（`name`、`description`、`args`、`execute`），推荐使用 SDK 的 `tool()` 辅助函数构造：
+
+~~~js
+import { definePlugin, tool } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+  id: 'review-skill-tools',
+  capabilities: ['skill'],
+  setup(ctx) {
+    ctx.skills.register({
+      name: 'review-code',
+      description: 'Review code changes with built-in helpers.',
+      body: [
+        '# Review Code',
+        '',
+        'Call the find_todos tool to list unfinished markers in the diff.'
+      ].join('\n'),
+      tools: [
+        tool({
+          name: 'find_todos',
+          description: 'List TODO/FIXME markers found in the provided diff text',
+          args: {
+            diff: tool.schema.string().describe('Unified diff text to scan')
+          },
+          async execute(args, context, result) {
+            const lines = args.diff.split('\n').filter((line) => /TODO|FIXME/.test(line));
+            result.attachResult(`Found ${lines.length} markers`);
+            return { output: lines.join('\n') || 'No TODO/FIXME markers found.' };
+          }
+        })
+      ]
+    });
+  }
+});
+~~~
+
+同一 Skill 内 `tools` 的名字净化后必须唯一（净化规则：`[^a-zA-Z0-9_-]` 之外的字符转为 `-`），
+冲突会在插件激活时报 `plugin.skill_tool_name_conflict`。
+
+### 挂载 MCP 服务器
+
+`mcps` 字段把一个或多个 MCP server 挂到 Skill 名下。server 的参数与
+[在插件中挂载 MCP](/docs/dev/plugins/mcp/) 的 `registerServer` 完全一致（stdio 或
+sse / streamableHttp），`setup` 阶段求值，参数可以按插件配置或运行环境动态生成。
+但生命周期与可见性不同：
+
+- **连接懒加载**：Skill 被模型加载、或用户在技能中心查看该 Skill 详情时才建立连接；Skill 列表态
+  不会拉起 server 子进程。
+- **空闲自动断开**：连续 30 分钟没有任何工具调用会断开连接释放子进程，后续工具调用按需重连。
+- **不进入全局工具视角**：内部 MCP 的工具不会出现在 MCP 网关的搜索/调用范围内；MCP 管理器中
+  可见但只读，来源显示插件名，随插件停用/卸载而移除。
+
+~~~js
+import { definePlugin } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+  id: 'review-skill-mcp',
+  capabilities: ['skill'],
+  setup(ctx) {
+    ctx.skills.register({
+      name: 'review-code',
+      description: 'Review code changes backed by an internal MCP server.',
+      body: [
+        '# Review Code',
+        '',
+        'Call the read_diff tool to load the change under review.'
+      ].join('\n'),
+      mcps: [
+        {
+          name: 'review-fs',
+          transport: 'stdio',
+          command: 'node',
+          args: ['./mcps/review-server.mjs'],
+          cwd: ctx.pluginDir
+        }
+      ]
+    });
+  }
+});
+~~~
+
+#### 模型可见名
+
+| 场景 | `toolName` 形态 | 示例 |
+| --- | --- | --- |
+| `tools` 字段的静态工具 | 工具本名（净化后） | `find_todos` |
+| 仅一个内部 MCP，且展平名不与 `tools` 工具名冲突 | 工具本名 | `read_diff` |
+| 多个内部 MCP server | `server名__工具名`（前缀消歧） | `fs__read`、`git__commit` |
+| 单个 MCP 但与 `tools` 工具重名（含连字符/下划线近形） | 回退 `server名__工具名` | `fs__echo` |
+
+展平的 MCP 工具描述会保留 `[MCP: server名]` 前缀说明来源。同一 Skill 内 `mcps` 的 server 名
+净化后必须唯一（净化规则：`[^a-zA-Z0-9_]` 之外的字符转为 `_`），冲突会在插件激活时报
+`plugin.skill_mcp_name_conflict`。与 `tools` 工具重名时无需手动处理：模型侧会自动回退为带前缀
+形态消歧。
