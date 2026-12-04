@@ -5,7 +5,7 @@ export type ReleaseNote = CollectionEntry<'releaseNotes'>;
 
 export const notePath = (id: string) => `/news/${id.replace(/\.mdx?$/, '')}/`;
 
-export type DownloadOs = 'windows' | 'macos' | 'harmonyos';
+export type DownloadOs = 'windows' | 'macos' | 'harmonyos' | 'android';
 
 export interface DownloadAsset {
   url: string;
@@ -24,6 +24,7 @@ export interface DownloadItem {
   windows: DownloadAsset[];
   harmonyos: DownloadAsset[];
   macos: DownloadAsset[];
+  android: DownloadAsset[];
   noteUrl: string;
 }
 
@@ -112,6 +113,10 @@ export const toDownloadItem = (note?: ReleaseNote): DownloadItem | undefined => 
       label: 'MacOS 安装包',
       link: findMarkdownDownload(note.body, /mac\s*os|macos|darwin|mac\s*\(/i),
       preferredArch: 'arm64',
+    }),
+    android: platformAssets(downloads?.android, {
+      label: 'Android 安装包',
+      link: findMarkdownDownload(note.body, /android|安卓|apk/i),
     }),
     noteUrl: notePath(note.id),
   };

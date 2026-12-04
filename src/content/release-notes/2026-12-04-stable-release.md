@@ -22,6 +22,10 @@ downloads:
     x86:
       url: "https://gitcode.com/openharmony-robot/OpenDesk/releases/download/v0.4.2/opendesk-darwin-x86-0.4.2.dmg"
       label: "macOS 安装包 (Intel 芯片)"
+  android:
+    arm64:
+      url: "https://gitcode.com/openharmony-robot/OpenDesk/releases/download/v0.4.2/opendesk-android-arm64-0.4.2.apk"
+      label: "Android ARM64 安装包"
 summary: "支持手机通过账号发现并连接同账号的桌面端与 CLI 主机，用 WebRTC 远程操作 PC 上的 ACP 会话; 任务视图内置交互式终端（实验特性）; 聊天支持不打断执行的后续消息引导; 多语言升级为可扩展的语言包机制，新增日语、韩语与俄语; 文件管理接入 BM25 多路检索，任务搜索支持通配符; 新增应用内发行说明弹窗与 macOS 手动安装更新流程，并包含一批安全加固与稳定性修复"
 ---
 

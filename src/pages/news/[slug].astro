@@ -21,7 +21,8 @@ const hasDownloads = Boolean(
     (downloadItem.cli ||
       downloadItem.windows.length > 0 ||
       downloadItem.harmonyos.length > 0 ||
-      downloadItem.macos.length > 0),
+      downloadItem.macos.length > 0 ||
+      downloadItem.android.length > 0),
 );
 
 const formatDate = new Intl.DateTimeFormat('zh-CN', {

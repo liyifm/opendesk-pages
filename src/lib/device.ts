@@ -2,7 +2,7 @@
 
 export type CpuArch = 'x86' | 'arm64';
 
-export type DeviceOs = 'windows' | 'macos' | 'harmonyos' | 'unknown';
+export type DeviceOs = 'windows' | 'macos' | 'harmonyos' | 'android' | 'unknown';
 
 export interface DetectedDevice {
   os: DeviceOs;
@@ -35,6 +35,9 @@ export const detectDevice = async (): Promise<DetectedDevice> => {
 
   // HarmonyOS 设备的浏览器可能暴露类似 Windows 的 UA，需要优先判断
   if (/harmony\s?os|ohos|openharmony/i.test(`${ua} ${platform}`)) return { os: 'harmonyos' };
+
+  // Android 的 UA 含 Linux，必须在 Windows/macOS 判断之前拦下；手机平板一律按 arm64 处理
+  if (/android/i.test(`${ua} ${platform}`)) return { os: 'android', arch: 'arm64' };
 
   // macOS 的 UA 里始终写着 Intel，因此只信任 userAgentData 报告的架构
   const arch = (await readArchFromUserAgentData()) ?? (/arm64|aarch64/i.test(ua) ? 'arm64' : undefined);

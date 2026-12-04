@@ -35,6 +35,7 @@ export const collections = {
           windows: platformDownload.optional(),
           harmonyos: platformDownload.optional(),
           macos: platformDownload.optional(),
+          android: platformDownload.optional(),
         })
         .optional(),
       summary: z.string().optional(),

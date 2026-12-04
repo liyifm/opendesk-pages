@@ -28,7 +28,12 @@ const getPackageDownloads = (note: (typeof notes)[number]) => {
     downloads.push({ label, url });
   };
 
-  for (const asset of [...(item?.windows ?? []), ...(item?.harmonyos ?? []), ...(item?.macos ?? [])]) {
+  for (const asset of [
+    ...(item?.windows ?? []),
+    ...(item?.harmonyos ?? []),
+    ...(item?.macos ?? []),
+    ...(item?.android ?? []),
+  ]) {
     addDownload(asset.label, asset.url);
   }
 

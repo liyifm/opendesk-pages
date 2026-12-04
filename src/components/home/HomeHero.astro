@@ -18,6 +18,7 @@ const downloadTargets = JSON.stringify({
   windows: toTargets(latest?.windows),
   macos: toTargets(latest?.macos),
   harmonyos: toTargets(latest?.harmonyos),
+  android: toTargets(latest?.android),
 });
 ---
 
@@ -103,6 +104,7 @@ const downloadTargets = JSON.stringify({
 
   const deviceLabel = (os: DeviceOs, arch?: CpuArch) => {
     if (os === 'harmonyos') return 'HarmonyOS';
+    if (os === 'android') return arch === 'arm64' ? 'Android ARM64' : 'Android';
     if (os === 'macos') {
       if (arch === 'arm64') return 'macOS (Apple 芯片)';
       if (arch === 'x86') return 'macOS (Intel 芯片)';
