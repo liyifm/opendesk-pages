@@ -1,0 +1,145 @@
+---
+title: "通过插件管理特性与应用入口"
+description: "使用 ctx.features 禁用 OpenDesk 内置特性、停用应用或仅隐藏应用入口"
+---
+
+import VersionNote from '../../../../../components/VersionNote.astro';
+
+<VersionNote since="0.4.2" />
+
+`ctx.features` 让插件参与 OpenDesk 自身的功能开关：可以禁用宿主内置特性、停用整个应用，
+或者只把应用入口从界面上收起来。三种操作都返回 `PluginRegistration`，随插件生命周期生效与恢复。
+
+这个能力适合「发行版定制」类插件：例如企业内部分发时关闭远程遥测、把不需要的应用从菜单里去掉，
+或在定制场景下关闭 AI 文件系统的语义索引。
+
+## 能力声明
+
+manifest 与入口对象都必须包含 `features` capability：
+
+~~~json
+{
+  "schemaVersion": 1,
+  "id": "enterprise-preset",
+  "entry": "./index.mjs",
+  "apiVersion": 1,
+  "capabilities": ["features"]
+}
+~~~
+
+~~~js
+import { definePlugin } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+  id: 'enterprise-preset',
+  capabilities: ['features'],
+  setup(ctx) {
+    ctx.features.disableFeature('telemetry');
+  }
+});
+~~~
+
+## 三个方法
+
+| 方法 | 作用 | 典型场景 |
+| --- | --- | --- |
+| `disableFeature(featureId)` | 禁用一个 OpenDesk 内置特性 | 关闭遥测、关闭长期记忆 |
+| `disableApplication(bundleName)` | 停用一个应用，连同它贡献的能力 | 定制发行版不需要某个应用 |
+| `hideApplication(bundleName)` | 只隐藏应用入口图标，应用照常运行 | 简化界面，但保留应用贡献的 Skill 与工具 |
+
+### 内置特性
+
+`disableFeature` 只接受宿主特性列表中的已知 id，传入未知 id 会抛 `features.unknown_feature:<id>`：
+
+| featureId | 关闭的内容 |
+| --- | --- |
+| `memory` | 长期记忆与用户画像：任务回顾时的记忆维护、记忆工具与提示词段落、记忆入口图标 |
+| `filesystem` | AI 文件系统的索引与语义搜索；普通文件读写、`grep`、`@` 添加文件不受影响 |
+| `telemetry` | 全部远程遥测（OTLP、Langfuse 上报）与设备心跳；用户主动提交的反馈与本地用量统计照常 |
+
+`filesystem` 与 `telemetry` 都只关闭「附加能力」，不影响退化后的基础功能：关掉 `telemetry`
+之后本地用量统计仍在记录，关掉 `filesystem` 之后文件工具仍然可用，只是文件搜索退化为
+关键词与文件名匹配。
+
+### 禁用应用与隐藏应用
+
+`disableApplication` 与 `hideApplication` 的区别是「停用」与「收起入口」：
+
+| 受影响的项 | `disableApplication` | `hideApplication` |
+| --- | --- | --- |
+| 应用图标 | 从菜单移除 | 从菜单移除 |
+| 延迟资源 | 不再加载 | 照常加载 |
+| 工具集 | 不提供给任务与插件 | 保留 |
+| 事件监听 | 不注册 | 保留 |
+| Skill / Agent | 不注册 | 保留 |
+| TUI 斜杠命令 | 不提供 | 保留 |
+| worker 调用 | 停止 | 保留 |
+| 已打开的应用窗口 | 关闭 | 不关闭 |
+
+需要注意，`disableApplication` 停用的是应用向 OpenDesk 注册的**贡献**，不包括插件自己通过
+`ctx.mcps.registerServer` 或 `resources.mcpServers` 注册的 MCP Server——这些 Server 属于插件，
+不随某个应用的禁用而移除。
+
+两者的 `bundleName` 必须是已注册的应用（系统应用或用户应用），未知值会抛
+`features.unknown_application:<bundleName>`。应用注册表尚未初始化时这项校验会被跳过，
+拼错的 bundleName 会静默生效，宿主只留一条 warning 日志——写错名字时注意看日志。
+
+## 生命周期语义
+
+特性状态**不落盘**，完全跟随插件生命周期：
+
+- 插件每次启动在 `setup()` 中重新调用即可保持生效；
+- 返回的 `PluginRegistration` 被释放、或插件停用 / 卸载 / 宿主重载时，状态自动恢复；
+- 同一目标可以被多个插件同时操作，**全部释放后才视为恢复**；
+- 同一个插件反复调用同一目标按持有次数计数：调用三次就要释放三次，否则状态不会回退。
+
+因此宿主会把这些 registration 一并跟踪，插件停用、卸载或宿主重载时自动释放，**不保存返回值也能正常回退**：
+
+~~~js
+export default definePlugin({
+  id: 'enterprise-preset',
+  capabilities: ['features'],
+  setup(ctx) {
+    // 插件退出时宿主会自动释放，无需手工管理
+    ctx.features.disableFeature('telemetry');
+  }
+});
+~~~
+
+只有需要在插件运行期间主动收回某项禁用（例如跟随配置实时切换）时，才需要保存返回值并自己调用
+`dispose()`：
+
+~~~js
+export default definePlugin({
+  id: 'enterprise-preset',
+  capabilities: ['features'],
+  setup(ctx) {
+    const registrations = [];
+    if (ctx.options.disableTelemetry) registrations.push(ctx.features.disableFeature('telemetry'));
+    // 保留笔记应用的 Skill 与工具，只是不在菜单里显示图标
+    if (ctx.options.hideNotes) registrations.push(ctx.features.hideApplication('notes'));
+
+    return async () => {
+      for (const registration of registrations.reverse()) {
+        await registration.dispose();
+      }
+    };
+  }
+});
+~~~
+
+## 与 system / enabled 的区别
+
+manifest 的 [`system` / `enabled`](/docs/dev/plugins/) 是「把这个插件自己的开关固定住」，
+只对内置插件生效，影响的是插件自身的启停。`ctx.features` 影响的是 OpenDesk 宿主与其他应用：
+
+| 需求 | 用法 |
+| --- | --- |
+| 内置插件固定为始终启用，不允许用户关闭 | manifest `system: true` + `enabled: true` |
+| 插件运行时关闭宿主的某个特性 | `ctx.features.disableFeature` |
+| 插件运行时停用或隐藏另一个应用 | `ctx.features.disableApplication` / `hideApplication` |
+
+## 相关
+
+- [插件结构概述](/docs/dev/plugins/) — capability 列表与 `system` / `enabled` 字段
+- [在插件中添加 Skills](/docs/dev/plugins/skills/) — 被 `disableApplication` 一并停用的应用贡献

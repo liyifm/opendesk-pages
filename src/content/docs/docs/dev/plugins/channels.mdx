@@ -125,6 +125,21 @@ define(channel)
 
 `getAccountLoginParams()` 返回表单字段描述 `{ name, displayName, required, type?: 'text' | 'password' }`；`loginAccountWithParams(values)` 用表单值登录。渠道可以同时支持扫码与参数登录，也可以只支持其中一种。
 
+`displayName` 既可以传字符串，也可以传本地化对象（如 `{ en: 'Phone number', zh: '手机号' }`），OpenDesk 按当前界面语言解析后渲染（0.4.2 起）。
+
+### 渠道文案的本地化
+
+运行时上下文提供的 `ctx.locale` 是渠道自行输出用户可见文案（连接状态、交互卡片、登录错误提示等）时应使用的语言来源。它动态读取，用户切换语言后立即返回新值，可以配合 SDK 的 `resolvePluginLocalizedText` 使用：
+
+~~~js
+import { resolvePluginLocalizedText } from '@bitclub.ai/opendesk-plugin-sdk';
+
+const text = resolvePluginLocalizedText({ en: 'Connected', zh: '已连接' }, ctx.locale);
+ctx.setStatus({ online: true, statusText: text }, accountId);
+~~~
+
+语言包插件（`resources.locales`）影响的是 OpenDesk 自身界面，不覆盖渠道发给用户的消息，渠道文案需要自己按 `ctx.locale` 解析。
+
 ## 运行时上下文
 
 `setChannelRuntimeContext` 注入的 ctx（类型 `ChannelRuntimeContext`）是渠道与 OpenDesk 交互的唯一通道：
@@ -134,6 +149,7 @@ define(channel)
 | channelId | `string` | 渠道 id |
 | accountId | `string` | 注入该上下文时对应的账号（多账号区分用） |
 | config | `object` | OpenDesk 侧维护的非敏感配置（只读） |
+| locale | `string` | 当前界面语言（BCP-47 tag，如 `zh-CN`）。动态读取，语言切换后返回新值（0.4.2 起） |
 | dataDir | `string` | 渠道专属数据目录（`<opendesk>/channels/<channelId>/`） |
 | resolvePath | `function` | 将相对路径解析到 dataDir 内 |
 | dispatch | `function` | 投递入站消息；OpenDesk 解析会话并按消息分发策略决定复用当前任务还是新建任务 |

@@ -118,7 +118,8 @@ export default {
 | `schemaVersion` | 1 | 是 | Manifest 结构版本，当前只能为 1 |
 | `id` | `string` | 是 | 插件唯一标识；必须以字母开头，只能包含字母、数字、点、下划线和连字符 |
 | `displayName` | `string \| object` | 否 | 面向用户显示的名称；支持按语言本地化的对象形式，详见下文 |
-| `entry` | `string` | 是 | 相对插件根目录的 JavaScript 入口；不能越出插件目录 |
+| `description` | `string \| object` | 否 | 插件描述，展示在插件中心与插件市场；与 `displayName` 一样支持本地化对象 |
+| `entry` | `string` | 否 | 相对插件根目录的 JavaScript 入口；不能越出插件目录。纯静态插件（如语言包）可以省略，此时宿主不执行任何插件代码（0.4.2 起） |
 | `apiVersion` | 1 | 是 | 插件 API 版本，当前只能为 1 |
 | `version` | `string` | 否 | 插件版本；npm 包通常使用 `package.json` 的 `version` |
 | `capabilities` | `string[]` | 是 | 插件申请的能力列表，详见下表 |
@@ -210,9 +211,11 @@ export default {
 | channel | `ctx.channels.register` |
 | account | `ctx.accounts.registerBackend` 与 `ctx.accounts` 下的其他方法 |
 | appearance | `ctx.appearance.setAppTitle`、`ctx.appearance.setAppDescription`、`ctx.appearance.setAppLogo`（0.3.7 起） |
+| features | `ctx.features.disableFeature`、`ctx.features.disableApplication`、`ctx.features.hideApplication`（0.4.2 起） |
+| locale | manifest 的 `resources.locales`，为界面提供语言包（0.4.2 起） |
 | registry | `ctx.registry.registerSkillRegistry`、`ctx.registry.registerMcpRegistry` 与 `ctx.registry.fetch`（0.3.7 起） |
 
-插件只能注册已声明且已经获准的能力。manifest 中的静态 Skill、MCP 或 Agent 资源也必须分别声明 `skill`、`mcp` 或 `agent`。
+插件只能注册已声明且已经获准的能力。manifest 中的静态 Skill、MCP 或 Agent 资源也必须分别声明 `skill`、`mcp` 或 `agent`；声明了 `resources.locales` 时必须声明 `locale`。
 
 ### resources
 
@@ -221,10 +224,13 @@ export default {
 | `skills` | `string[]` | Skill 目录的相对路径。目录可以直接包含 `SKILL.md`，也可以包含多个以 `SKILL.md` 为入口的一级子目录 |
 | `mcpServers` | `object[]` | MCP Server 定义；字段与后文 MCP 插件相同 |
 | `agents` | `string[]` | 子 Agent 目录的相对路径。目录可以直接包含 `agents.md`，也可以包含多个以 `agents.md` 为入口的一级子目录；详见[在插件中贡献子 Agent](/docs/dev/plugins/agents/) |
+| `locales` | `string[]` | 语言包文件或目录的相对路径；文件名即 BCP-47 语言 tag，详见[在插件中提供语言包](/docs/dev/plugins/locale/)（0.4.2 起） |
 
-`resources` 是 manifest 中的静态声明。`pluginmgr` 发现插件后，会先解析这些声明并注册 Skill、MCP Server 和子 Agent，再执行入口的 `setup(ctx)`。因此，插件只需要携带标准 Skill 目录、MCP Server 文件或 agent 目录，不必在 `setup(ctx)` 中重复调用 `ctx.skills.register`、`ctx.mcps.registerServer` 或 `ctx.agents.register`。
+`resources` 是 manifest 中的静态声明。`pluginmgr` 发现插件后，会先解析这些声明并注册 Skill、MCP Server、子 Agent 与语言包，再执行入口的 `setup(ctx)`。因此，插件只需要携带标准 Skill 目录、MCP Server 文件、agent 目录或语言包文件，不必在 `setup(ctx)` 中重复调用 `ctx.skills.register`、`ctx.mcps.registerServer` 或 `ctx.agents.register`。
 
-静态资源与 SDK 无关，但插件仍然必须提供合法的 JavaScript 入口和 `setup` 函数。它适合内容和配置固定、无需读取 `ctx.options` 的 Skill、MCP 和子 Agent；需要根据用户配置决定是否注册、动态拼装定义或自行管理生命周期时，应使用 `setup(ctx)` 中的动态注册。
+静态资源与 SDK 无关，但除纯语言包插件外，插件仍然必须提供合法的 JavaScript 入口和 `setup` 函数。它适合内容和配置固定、无需读取 `ctx.options` 的 Skill、MCP 和子 Agent；需要根据用户配置决定是否注册、动态拼装定义或自行管理生命周期时，应使用 `setup(ctx)` 中的动态注册。
+
+只声明 `resources.locales`（或其它静态资源）而完全不需要运行代码的插件，可以省略 manifest 的 `entry`——这种**纯静态插件**由宿主直接从清单合成最小插件对象，不执行任何插件代码。内置的语言包插件就是这样分发的。
 
 #### resources.skills 与 ctx.skills.register
 
@@ -253,14 +259,14 @@ export default {
 静态加载按以下顺序执行：
 
 1. 读取并校验 manifest；
-2. 解析 `resources.skills`、`resources.mcpServers` 和 `resources.agents`；
-3. 检查插件申请并获准了 `skill`、`mcp`、`agent` 能力；
-4. 注册静态 Skill、MCP Server 和子 Agent；
-5. 调用入口的 `setup(ctx)`，继续注册动态能力。
+2. 解析 `resources.skills`、`resources.mcpServers`、`resources.agents` 与 `resources.locales`；
+3. 检查插件申请并获准了 `skill`、`mcp`、`agent`、`locale` 能力；
+4. 注册静态 Skill、MCP Server、子 Agent 与语言包；
+5. 调用入口的 `setup(ctx)`，继续注册动态能力（纯静态插件跳过这一步）。
 
-manifest 中包含 `resources.skills` 时，`capabilities` 必须包含 `skill`；包含 `resources.mcpServers` 时，必须包含 `mcp`；包含 `resources.agents` 时，必须包含 `agent`。插件入口中的 `capabilities` 优先于 manifest，因此入口如果也声明该字段，必须保留这些能力。对于只提供静态资源的插件，建议在入口中省略 `capabilities`，让宿主直接使用 manifest 的声明。
+manifest 中包含 `resources.skills` 时，`capabilities` 必须包含 `skill`；包含 `resources.mcpServers` 时，必须包含 `mcp`；包含 `resources.agents` 时，必须包含 `agent`；包含 `resources.locales` 时，必须包含 `locale`。插件入口中的 `capabilities` 优先于 manifest，因此入口如果也声明该字段，必须保留这些能力。对于只提供静态资源的插件，建议在入口中省略 `capabilities`，让宿主直接使用 manifest 的声明。
 
-如果路径、Skill 内容、MCP 定义或 agent 目录无效，插件不会进入正常激活状态。插件被禁用、卸载或重新加载时，静态资源与动态注册项会一起移除；stdio MCP 的连接也由 PluginMgr 关闭。
+如果路径、Skill 内容、MCP 定义、agent 目录或语言包格式无效，插件不会进入正常激活状态。插件被禁用、卸载或重新加载时，静态资源与动态注册项会一起移除；stdio MCP 的连接也由 PluginMgr 关闭，语言包增量从界面词典中撤除。
 
 #### Skill 目录解析
 
@@ -449,6 +455,7 @@ export default {
 | `tools.register` | `function` | 注册 Tool |
 | `skills.register` | `function` | 注册 Skill |
 | `mcps.registerServer` | `function` | 注册 MCP Server |
+| `mcps.registerInternalServer` | `function` | 注册只服务于某个 Skill 的内部 MCP Server，工具随 Skill 正文渐进式披露（0.4.2 起） |
 | `commands.register` | `function` | 注册 Command |
 | `events.onApplication` | `function` | 监听应用事件 |
 | `agents.register` | `function` | 注册单个子 Agent |
@@ -459,6 +466,9 @@ export default {
 | `appearance.setAppTitle` | `function` | 自定义应用标题（GUI 左上角品牌区，0.3.7 起） |
 | `appearance.setAppDescription` | `function` | 自定义应用描述（左上角标题下方文案，0.3.7 起） |
 | `appearance.setAppLogo` | `function` | 自定义应用 Logo（相对插件根目录的图片路径，0.3.7 起） |
+| `features.disableFeature` | `function` | 禁用一个 OpenDesk 内置特性（`memory` / `filesystem` / `telemetry`，0.4.2 起） |
+| `features.disableApplication` | `function` | 停用一个应用，连同它的工具集、事件、Skill、Agent、命令与 worker 调用（0.4.2 起） |
+| `features.hideApplication` | `function` | 只隐藏应用入口图标，应用能力照常运行（0.4.2 起） |
 | registry.fetch / registry.registerSkillRegistry / registry.registerMcpRegistry | `function` | 集成技能市场或 MCP 市场内容来源，fetch 继承宿主代理配置（0.3.7 起） |
 
 每个 `register` 或 `on` 方法都返回 PluginRegistration。通常不需要手工调用 `dispose`，因为宿主会在插件退出时统一清理；只有插件需要提前撤销某一项注册时才主动调用。
@@ -499,6 +509,8 @@ Hook 按插件激活顺序串行执行。默认 `failureMode: 'open'` 会记录�
 - [通过插件进行外观定制](/docs/dev/plugins/appearance/) — 自定义应用标题、描述与左上角 Logo，能力逐步开放中（0.3.7 起）
 - [通过插件集成 Skill 市场](/docs/dev/plugins/skill-market/) — 为技能市场集成自定义内容来源，支持筛选器与自定义安装解析（0.3.7 起）
 - [通过插件集成 MCP 市场](/docs/dev/plugins/mcp-market/) — 为 MCP 管理器集成自定义内容来源，由 getDetail 提供安装配置（0.3.7 起）
+- [通过插件管理特性与应用入口](/docs/dev/plugins/features/) — 禁用内置特性、停用应用或只隐藏应用入口（0.4.2 起）
+- [在插件中提供语言包](/docs/dev/plugins/locale/) — 用 `resources.locales` 新增语言或覆盖界面文案，可完全无入口（0.4.2 起）
 - [扩展自定义命令](/docs/dev/plugins/commands/) — 注册可从 CLI、TUI 和 GUI 调用的命令
 - [插件的调试与发布](/docs/dev/plugins/debug-publish/) — 配置、内置插件、安装与开发目录、校验与发布
 

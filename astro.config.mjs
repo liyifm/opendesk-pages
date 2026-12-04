@@ -184,6 +184,8 @@ export default defineConfig({
             { label: '通过插件进行外观定制', slug: 'docs/dev/plugins/appearance' },
             { label: '通过插件集成 Skill 市场', slug: 'docs/dev/plugins/skill-market' },
             { label: '通过插件集成 MCP 市场', slug: 'docs/dev/plugins/mcp-market' },
+            { label: '通过插件管理特性与应用入口', slug: 'docs/dev/plugins/features' },
+            { label: '在插件中提供语言包', slug: 'docs/dev/plugins/locale' },
             { label: '扩展自定义命令', slug: 'docs/dev/plugins/commands' },
             { label: '插件的调试与发布', slug: 'docs/dev/plugins/debug-publish' },
           ],

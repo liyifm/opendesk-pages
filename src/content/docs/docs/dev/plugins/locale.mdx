@@ -1,0 +1,196 @@
+---
+title: "在插件中提供语言包"
+description: "用 resources.locales 为 OpenDesk 界面新增语言或覆盖已有文案，理解语言包优先级、回退链与合并规则"
+---
+
+import VersionNote from '../../../../../components/VersionNote.astro';
+
+<VersionNote since="0.4.2" />
+
+语言包（locale pack）是插件向 OpenDesk 界面贡献翻译的方式。与其它能力不同，语言包是**纯数据**：
+插件目录里放若干 JSON 文件，在 manifest 中声明 `resources.locales`，不需要写任何代码。
+
+内置的 [`language-packs`](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/language-packs)
+插件就是这样实现的：它只有一份 manifest 和 `locales/` 目录下的七个 JSON 文件，没有任何入口脚本。
+
+## 语言包能做什么
+
+- **新增一门语言**：提供 OpenDesk 尚未支持的语言，安装后该语言会出现在语言设置里；
+- **补全或修正已有语言**：只写需要覆盖的 key，未声明的 key 继续走回退链；
+- **覆盖应用域文案**：用 `<应用前缀>.<key>` 形式只为某个应用覆盖某个 key。
+
+语言包是叠加在内置词典之上的**增量层**，查找时优先于内置词典，因此 `zh-CN` 与 `en-US` 的文案
+同样可以被插件覆盖或修正。两者本身就是内置语言，词典全量且互不回退。
+
+## 最小语言包插件
+
+目录结构（没有任何 `.mjs` 文件）：
+
+~~~text
+my-locale/
+├── opendesk.plugin.json
+└── locales/
+    └── nl-NL.json
+~~~
+
+opendesk.plugin.json：
+
+~~~json
+{
+  "schemaVersion": 1,
+  "id": "my-locale",
+  "displayName": {
+    "en": "Dutch Language Pack",
+    "zh": "荷兰语语言包"
+  },
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "capabilities": ["locale"],
+  "resources": {
+    "locales": ["locales"]
+  }
+}
+~~~
+
+注意这里**没有 `entry` 字段**。纯静态插件可以省略入口，宿主不会执行任何插件代码，只把 `resources`
+里的声明装载进运行时。
+
+locales/nl-NL.json：
+
+~~~json
+{
+  "@priority": "1",
+  "@fallback": "en-US",
+  "app.name": "OpenDesk",
+  "settings.general": "Algemeen",
+  "settings.language": "Taal"
+}
+~~~
+
+安装并启用插件后，语言设置里会出现「Nederlands」，选中后未翻译的 key 回退到英文。
+
+## resources.locales 解析规则
+
+`resources.locales` 是一个路径数组，每项可以是目录，也可以是单个 `.json` 文件：
+
+| 声明形式 | 行为 |
+| --- | --- |
+| `["locales"]`（目录） | 收集该目录下**所有** `*.json` 文件，按文件名排序；子目录不递归 |
+| `["./locales/ja-JP.json"]`（单文件） | 只装载该文件 |
+| `["locales/base", "locales/extra"]`（多项） | 依次装载，同名 tag 视为冲突 |
+
+约束与报错：
+
+- **语言 tag 来自文件名**，不是文件内的 key。`locales/tr-TR.json` 对应 `tr-TR`，文件名必须是合法
+  BCP-47 tag（`normalizeLocaleTag` 规范化，`tr_TR.json` 也接受，最终记为 `tr-TR`）；
+- 路径必须在插件根目录内，绝对路径与越界路径报 `plugin.manifest_locale_path_invalid`；
+- 目录里一个 JSON 都没有报 `plugin.manifest_locale_not_found`；
+- 同一插件内同一 tag 出现两次（例如目录与单文件重复声明）报 `plugin.manifest_locale_tag_conflict`；
+- 单个语言包文件超过 2 MB 会被跳过并输出 warning，**不阻断插件**其余语言包；
+- manifest 声明了 `resources.locales` 但没有 `locale` capability，会在校验期直接失败。
+
+## 语言包文件格式
+
+文件是**扁平**的 `string -> string` 词典，不支持嵌套对象：
+
+~~~json
+{
+  "@priority": "1",
+  "@fallback": "en-US",
+  "notes.app.name": "Notes",
+  "notes.empty": "No notes yet"
+}
+~~~
+
+`@` 前缀的 key 是保留 key，不作为词条参与翻译查找：
+
+| 保留 key | 类型 | 说明 |
+| --- | --- | --- |
+| `@fallback` | 语言 tag | 该语言找不到词条时的回退语言，缺省 `en-US`。仅对非内置语言有意义 |
+| `@priority` | 0–999 整数 | 多插件同 key 冲突时的裁决优先级，缺省 `1`。可写数字或数字字符串 |
+
+其余 `@` 开头的 key 会被忽略。结构问题不会静默丢弃整个语言包，而是直接报错终止装载，
+错误信息里带上出错文件与 key：
+
+- 顶层不是对象（比如直接写成数组）→ `locale pack must be a flat object`；
+- 某个 value 不是字符串 → `entry "<key>" must map to a string`；
+- 出现空 key → `entry key must not be empty`；
+- `@fallback` 不是合法语言 tag、`@priority` 不在 0–999 → 对应保留 key 的报错；
+- 文件不是合法 JSON → `locale pack is not valid JSON`。
+
+## 优先级与合并
+
+一门语言可能被多个插件同时提供（例如本体语言包 + 某个应用的补充翻译）。合并规则是确定的，
+与安装顺序、启动顺序无关：
+
+1. 按 `@priority` **升序**排序，数值大的后写入，因此**优先级高者胜**；
+2. 同优先级按**插件 ID 字典序**排序，字典序靠后的胜；
+3. 系统内置文案概念上是 `priority 0`——所有语言包增量都在查找链里覆盖内置词典；
+4. 同 key 冲突不是错误，照常合并，宿主日志里会输出一条 `[locale-packs] Locale pack conflicts` 警告，
+   便于开发期排查是哪个插件覆盖了谁。
+
+因此在发布「补充翻译」类插件时，把它设为比本体语言包更高的 `@priority`（例如 `2`），可以保证
+自己的词条稳定生效，而不依赖插件 id 的字母顺序。
+
+## 查找链
+
+某个 key 在某个语言下的解析顺序（main 侧全局 `t()`、应用域 `t()` 与渲染进程共用同一实现）：
+
+~~~text
+1. pack[locale]["<应用前缀>.<key>"]      // 仅应用域查找，域专属覆盖
+2. pack[locale][key]                     // 语言包增量
+3. 内置词典[locale][key]                  // zh-CN / en-US 全量词典
+4. 非内置语言：pack[fallback][...] -> 内置词典[fallback][...]   // fallback 缺省 en-US
+5. locale 为 en-US：内置词典["zh-CN"][key]
+6. 全部未命中：回显 key 本身
+~~~
+
+两个实用结论：
+
+- 只想改某个应用的文案时，用 `<应用前缀>.<key>`（如 `notes.app.name`），不要覆盖裸 key——
+  裸 key 会影响所有应用；
+- 补全第三方语言时，只翻译你关心的 key 即可，其余自动回退，不必复制整份词典。
+
+词条支持 `${name}` 形式的插值，与内置词典一致。
+
+## 使用 SDK 类型（可选）
+
+语言包本身不需要 SDK，但如果你用 TypeScript 生成语言包或做校验，可以从 SDK 引入对应类型：
+
+~~~ts
+import type { PluginLocalePackDefinition, PluginStaticResources } from '@bitclub.ai/opendesk-plugin-sdk';
+
+// 宿主解析后交给运行时的形态（插件无需自行构造，仅作类型参考）
+const pack: PluginLocalePackDefinition = {
+  tag: 'nl-NL',
+  fallback: 'en-US',
+  priority: 1,
+  entries: { 'settings.general': 'Algemeen' },
+  sourceFile: 'locales/nl-NL.json'
+};
+
+const resources: PluginStaticResources = { locales: [pack] };
+~~~
+
+`ctx` 上没有注册语言包的运行时 API——语言包只在 manifest 静态声明中生效。
+
+## 渠道与插件自有文案
+
+语言包覆盖的是 OpenDesk 宿主自身的界面文案，不覆盖插件自己的（例如渠道发给用户的消息）。
+插件里需要按当前语言切换的文案，请使用 SDK 的 `resolvePluginLocalizedText`，并配合
+[渠道上下文](/docs/dev/plugins/channels/)提供的 `ctx.locale`。
+
+## 调试建议
+
+- **少即是多**：先只放几个 key 验证语言能出现在设置里，再逐步补全；一次性提交几百 KB 的词典
+  出问题时反而不容易定位；
+- **看日志**：插件装载时会打印 `Registered locale packs from plugin <id>: <tags>`，冲突会单独告警；
+- **切语言验证**：语言包变更后宿主会向各窗口推送更新，无需重启；若界面没变，先在设置里切到别的
+  语言再切回来，确认不是缓存问题；
+- **注意体积**：语言包会随窗口下发到渲染进程，只提供必要词条；完整词典量级约 300–400 KB/语言。
+
+## 相关
+
+- [插件结构概述](/docs/dev/plugins/) — manifest 字段与 `resources` 声明
+- [通过插件管理特性与应用入口](/docs/dev/plugins/features/) — 另一个 0.4.2 新增的能力
+- [在插件中开发消息渠道](/docs/dev/plugins/channels/) — 渠道侧的 `ctx.locale` 与本地化文案
