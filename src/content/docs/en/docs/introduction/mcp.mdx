@@ -6,6 +6,8 @@ title: Use MCP servers
 description: Install and manage MCP servers in OpenDesk and learn how it loads their tools on demand.
 ---
 
+import EnglishWalkthrough from '../../../../../components/EnglishWalkthrough.astro';
+
 MCP (Model Context Protocol) is an open protocol that enables large models to dynamically extend their capabilities. Through MCP, OpenDesk can connect to third-party MCP Servers, integrating their tools into the context of the agent. This allows OpenDesk to acquire new abilities continuously without upgrading its core—such as querying knowledge bases, operating third-party systems, or retrieving specific domain data.
 
 Desktop and the CLI share OpenDesk’s built-in MCP manager (McpMgr). You can add and manage MCP servers in conversation. This guide starts with everyday use and then explains how OpenDesk loads tools in stages for larger servers.
@@ -56,15 +58,7 @@ Local MCP Server, running via stdio, supports independent environment variable m
 
 As in Desktop, you can manage MCP servers by making a request in the CLI conversation:
 
-<div style="position: relative; padding-top: 65.375%;">
-  <iframe
-    src="https://customer-7wpzwu0ylfwcn3bl.cloudflarestream.com/a03457091fb5c97786b6a238b9e15073/iframe?loop=true&autoplay=true&poster=https%3A%2F%2Fcustomer-7wpzwu0ylfwcn3bl.cloudflarestream.com%2Fa03457091fb5c97786b6a238b9e15073%2Fthumbnails%2Fthumbnail.jpg%3Ftime%3D%26height%3D600"
-    loading="lazy"
-    style="border: none; position: absolute; top: 0; left: 0; height: 100%; width: 100%;"
-    allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
-    allowfullscreen="true"
-  ></iframe>
-</div>
+<EnglishWalkthrough name="install-mcp" title="Install DeepWiki and list its tools" />
 
 Common scripts include:
 

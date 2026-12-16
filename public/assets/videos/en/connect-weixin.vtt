@@ -1,0 +1,10 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.000
+Ask OpenDesk to connect to Weixin with the QR code login flow, then press Enter.
+
+00:00:06.000 --> 00:00:11.000
+OpenDesk loads its channel management skill and requests a login code.
+
+00:00:11.000 --> 00:00:18.000
+On your phone, scan the code displayed in your own OpenDesk session. Then open the ClawBot chat.

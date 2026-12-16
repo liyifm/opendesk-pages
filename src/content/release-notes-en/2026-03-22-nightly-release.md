@@ -10,7 +10,9 @@ title: "Undo and redo, file search, and the Node protocol"
 - The grep and glob tools can now search for files and patterns in a repository.
 - Type `@` in the message box to complete a file path.
 
-    <video src="/assets/videos/input-file-completion.webm" autoplay loop muted playsinline />
+    <video src="/assets/videos/en/complete-file-path.mp4" aria-label="Complete a file path in the CLI" controls playsinline preload="metadata">
+      <track kind="captions" src="/assets/videos/en/complete-file-path.vtt" srclang="en" label="English" />
+    </video>
 
 - Subtask management now supports two more operations.
     - Tools can append messages to a subtask so you can continue a complex piece of work.

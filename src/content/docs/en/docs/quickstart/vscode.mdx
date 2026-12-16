@@ -7,7 +7,7 @@ description: "Integrate OpenDesk with VS Code using the Agent Client Protocol (A
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
-import acpclientDemo from '../../../../../assets/images/quickstart/vscode/acpclient-demo.webm';
+import EnglishWalkthrough from '../../../../../components/EnglishWalkthrough.astro';
 
 OpenDesk implements the [Agent Client Protocol (ACP)](https://agentclientprotocol.org/), a similar open protocol to LSP for standardizing communication between code editors and AI Agents. With ACP, you can directly call all of OpenDesk's capabilities in VS Code — including file read/write, terminal execution, MCP tools, and the skill system.
 
@@ -118,7 +118,7 @@ After the connection is successful, you can chat with OpenDesk in the chat panel
 2. OpenDesk will automatically read the current workspace context to perform file editing, terminal commands, and other operations.
 3. All tool calls and permission requests will be displayed in VS Code, where you can approve them one by one.
 
-<video src={acpclientDemo} autoplay loop muted playsinline />
+<EnglishWalkthrough name="vscode-acp" title="Connect to OpenDesk and send a request in VS Code" />
 
 After connecting via ACP, the following capabilities of OpenDesk can be directly used in VS Code:
 

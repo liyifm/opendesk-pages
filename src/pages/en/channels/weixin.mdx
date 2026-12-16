@@ -4,7 +4,7 @@ title: Connect OpenDesk to Weixin
 description: Pair Weixin with OpenDesk by scanning a QR code.
 ---
 
-import login from '../../../assets/images/channels/weixin/login.webm';
+import EnglishWalkthrough from '../../../components/EnglishWalkthrough.astro';
 
 <article class="content-page channel-page">
 
@@ -22,9 +22,9 @@ Run `opendesk` in a terminal, enter `/upgrade`, and select the latest nightly bu
 
 Open OpenDesk and enter **Help me sign in to Weixin**.
 
-As the video shows, OpenDesk loads its built-in skills, installs the Weixin plugin, and displays the authorization QR code issued by Weixin.
+OpenDesk loads its built-in skills, installs the Weixin plugin, and displays the authorization QR code issued by Weixin.
 
-<video src={login} autoplay loop muted playsinline />
+<EnglishWalkthrough name="connect-weixin" title="Request a Weixin login code">The recording shows the OpenDesk side of pairing. Scan the code from your own session in Weixin.</EnglishWalkthrough>
 
 Scan the code with Weixin. When the ClawBot conversation opens, send a message to start working with OpenDesk.
 
