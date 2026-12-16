@@ -1,0 +1,36 @@
+---
+navGroup: User manuals
+sidebar:
+  order: 30
+title: Use plugins
+description: "Installing, Starting, Stopping, and Managing OpenDesk Plugins"
+---
+
+OpenDesk plugins can extend Tool, Hook, Skill, MCP Server, Command, application event handling, and sub-agent capabilities.
+
+## Manage plugins
+
+You can manage plugins through the desktop "Plugin Center" or use the CLI.
+
+~~~bash
+opendesk plugins install <directory, ZIP, TGZ, URL, or npm spec>
+opendesk plugins list
+opendesk plugins enable <plugin-id>
+opendesk plugins disable <plugin-id>
+opendesk plugins uninstall <plugin-id> [--remove-data]
+~~~
+
+Built-in plugins are enabled by default and cannot be uninstalled. Among them, system plugins declared with `system: true` in the manifest have their enable/disable states fixed by OpenDesk. The Plugin Center and `opendesk plugins enable/disable` commands cannot modify them, and the plugin list marks them as system plugins.
+
+Uninstalling will only remove the plugin code; the plugin's private data directory (plugin state, cache, account files, etc.) will be retained in `plugins/.pluginmgr/data/<plugin-id>/`. Reinstalling the same plugin will allow you to continue using the retained data. To delete the data directory along with the plugin, you need to pass `--remove-data` or select "Also delete the plugin's data directory" in the uninstall confirmation dialog. Note that data deletion is irreversible.
+
+The plugin code runs within the OpenDesk main process. Before installing or enabling third-party plugins, ensure the source is trustworthy and review their how it accesses files, the network, other processes, and credentials.
+
+## Developing a Plugin
+
+When creating your own plugin, please read the [Plugin Development Guide](/en/docs/dev/plugins/). The guide starts with an overview of [Plugin Structure](/en/docs/dev/plugins/), and then covers [data persistence](/en/docs/dev/plugins/data/), tools, MCP, Skills, Hooks, Custom Commands, and debugging and publishing in separate sections.
+
+## Related Documentation
+
+- [OpenDesk CLI User Manual](/en/docs/manual/cli/)
+- [Prepare Development Environment](/en/docs/dev/prepare/)

@@ -1,0 +1,84 @@
+---
+navGroup: Quick start
+sidebar:
+  order: 2
+title: Get started with Desktop
+description: Install the desktop app, connect a model provider, and build a timer as your first task.
+sourceSections:
+  install-opendesk: ["1-安装-opendesk-desktop","11-下载安装包","12-首次启动"]
+  connect-your-model: ["2-完成首次配置","21-选择登录方式","22-配置模型服务","23-完成"]
+  find-your-way-around: ["3-认识主界面"]
+  run-a-task: ["4-创建你的第一个任务","权限确认"]
+  review-the-result: ["5-结果面板产物变更一目了然","查看结果"]
+  revise-your-task: ["6-追问与迭代"]
+---
+
+## Install OpenDesk
+
+[Download the installer for your platform](/en/download/), install it, and open OpenDesk. The desktop app includes its runtime. The first time you open it, a wizard takes you through model setup and preferences.
+
+## Connect your model
+
+1. On the **Model** step, open the **Provider** menu. You can connect a hosted service or a model running locally.
+
+   ![The Model step in the English setup wizard](../../../../../assets/images/en/quickstart/desktop/model-setup.jpg)
+
+2. Choose your provider. Presets include DeepSeek, OpenAI, Zhipu, Kimi, SiliconFlow, Volcengine, and Ollama. Selecting one fills in the protocol and API address.
+
+   ![Provider list and API address](../../../../../assets/images/en/quickstart/desktop/step2-provider.jpg)
+
+3. Paste an API key from your provider's console. Click **Fetch models** and pick a model from the list. Click **Verify and save**. OpenDesk calls the model once to check the connection.
+
+   ![Model selection and connection settings](../../../../../assets/images/en/quickstart/desktop/step2-filled.jpg)
+
+   For a custom OpenAI-compatible service, select **Custom**, choose the OpenAI protocol, and enter the API address. For example, a local Ollama server usually listens at `http://localhost:11434/v1`. If the local service ignores the key, enter any nonempty value in the key field.
+
+4. Choose your memory and output display preferences, then click **Next**.
+
+   ![Memory and output display preferences](../../../../../assets/images/en/quickstart/desktop/preferences.jpg)
+
+5. On the **All set** screen, click **Create new task**.
+
+   ![Setup complete](../../../../../assets/images/en/quickstart/desktop/step3-done.jpg)
+
+## Find your way around
+
+![Desktop workspace with the task list on the left and the conversation in the center](../../../../../assets/images/en/quickstart/desktop/home-new.jpg)
+
+The sidebar contains your tasks, skills, and apps. The conversation shows messages, tool activity, and results. Below the message box you can switch models and task modes, choose skills, and attach files. Press **Enter** to send or **Shift+Enter** for a new line.
+
+Click the workspace path above the message box to change where OpenDesk reads and writes files. On Windows the default is `C:\Users\<you>\opendesk`. OpenDesk asks before performing sensitive operations outside the workspace.
+
+## Run a task
+
+Try asking **“Build a Pomodoro timer web page with a 25-minute work session and a five-minute break.”** You can also ask OpenDesk to check today's schedule or explain a project's architecture. Press **Enter**. As OpenDesk works through the steps, you can see its progress and tool calls. Messages sent while it works go into a queue.
+
+![A task in progress](../../../../../assets/images/en/quickstart/desktop/task-running.jpg)
+
+If a step requires permission, the confirmation card shows the operation and the path it affects. You can allow it once, always allow it, or select **Deny**. Unanswered requests expire. If you deny a request, OpenDesk can adjust its approach.
+
+![A permission request showing the affected path](../../../../../assets/images/en/quickstart/desktop/task-permission.jpg)
+
+The example above asks for permission to save a timer guide outside the workspace.
+
+When the task finishes, read the summary in the conversation. For the timer example, click the generated HTML file to preview it.
+
+![The completed timer task](../../../../../assets/images/en/quickstart/desktop/task-done.jpg)
+
+## Review the result
+
+Click **Panel** in the upper right. **Workspace** lists files and previews HTML, Markdown, and images. **Browser** lets you interact with a generated page. **Changes** shows a file diff. **Task Summary** contains task details and its execution record.
+
+![Changes view showing one new file](../../../../../assets/images/en/quickstart/desktop/panel-changes.jpg)
+
+Open `pomodoro-timer.html` in the workspace and click the timer's start button to try it.
+
+![The generated timer open in the preview](../../../../../assets/images/en/quickstart/desktop/preview-artifact.jpg)
+
+## Revise your task
+
+Continue in the same conversation. Try “Change the work session to 45 minutes,” “Add a pie chart,” or “Export this as a PDF.” To retry an earlier request, use **Regenerate**, or use **Edit** to change the request before running it again.
+
+For more detail, see the [Desktop feature guide](/en/docs/manual/desktop/tools/), [skills](/en/docs/manual/desktop/skills/), and [worked examples](/en/docs/manual/desktop/use-cases/).
+
+See [setup questions](/en/docs/manual/desktop/faq/), [the CLI quickstart](/en/docs/quickstart/cli/), or the [full Desktop manual](/en/docs/manual/desktop/).

@@ -1,16 +1,20 @@
 ---
+import { homeCopy } from '../../config/home-copy';
+
+const copy = homeCopy(Astro.url.pathname.startsWith('/en/'));
+
 const steps = [
-  ['01', '描述目标', '告诉 OpenDesk 你要连接飞书、整理目录、查找文件或准备开发环境。'],
-  ['02', '装配能力', '它按任务选择模型、插件、MCP 与 Skills，自动完成依赖安装和配置。'],
-  ['03', '交付结果', '任务结果可以回到桌面、终端、飞书、微信或你指定的文件系统位置。'],
+  ['01', copy.step1, copy.goal],
+  ['02', copy.step2, copy.tools],
+  ['03', copy.step3, copy.result],
 ];
 ---
 
 <section id="workflow" class="home-section">
   <div class="home-section__body">
     <div class="home-section__header">
-      <h2><span class="title-line">从一句话到一个</span><span class="title-line">可执行工作流</span></h2>
-      <p>OpenDesk 不把智能体限制在聊天窗口里。它可以读取本地上下文、调用插件、通过消息渠道持续工作，并把复杂配置过程变成自然语言交互。</p>
+      <h2><span class="title-line">{copy.workflow1}</span><span class="title-line">{copy.workflow2}</span></h2>
+      <p>{copy.workflow}</p>
     </div>
     <div class="home-flow">
       {

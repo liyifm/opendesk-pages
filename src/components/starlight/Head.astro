@@ -81,7 +81,10 @@ import { ClientRouter } from 'astro:transitions';
     const overlay = document.createElement('div');
     overlay.id = 'image-lightbox-overlay';
     overlay.className = 'image-lightbox-overlay';
-    overlay.innerHTML = '<img src="' + src + '" alt="预览大图" />';
+    const image = document.createElement('img');
+    image.src = src;
+    image.alt = document.documentElement.lang === 'en' ? 'Enlarged image' : '预览大图';
+    overlay.appendChild(image);
     document.body.appendChild(overlay);
 
     // 触发显示动画

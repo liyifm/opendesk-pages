@@ -1,20 +1,24 @@
 ---
+import { homeCopy } from '../../config/home-copy';
+
 import { Image } from 'astro:assets';
 import fileOrganize from '../../assets/images/gallery/file_organize.jpg';
 import fileTransfer from '../../assets/images/gallery/file_transfer.jpg';
 
+const copy = homeCopy(Astro.url.pathname.startsWith('/en/'));
+
 const cases = [
   {
-    title: '文件整理',
-    body: '归档混乱目录、清理重复文件、重命名素材，让桌面从任务堆变回工作台。',
+    title: copy.organize,
+    body: copy.organizeText,
     image: fileOrganize,
-    alt: '文件整理场景',
+    alt: copy.organizeAlt,
   },
   {
-    title: '远程文件查找',
-    body: '在路上给 OpenDesk 发消息，让它从电脑里找到文件并回传。',
+    title: copy.find,
+    body: copy.findText,
     image: fileTransfer,
-    alt: '远程文件查找场景',
+    alt: copy.findAlt,
   },
 ];
 ---
@@ -22,8 +26,8 @@ const cases = [
 <section id="gallery" class="home-gallery-band">
   <div class="home-gallery__inner">
     <div class="home-section__header home-gallery__head">
-      <h2><span class="title-line">为繁琐任务保留一个</span><span class="title-line">可靠的执行者</span></h2>
-      <p>文件整理、远程查找、资料收集……把这些重复劳动交给 OpenDesk，你只需要验收结果。</p>
+      <h2><span class="title-line">{copy.case1}</span><span class="title-line">{copy.case2}</span></h2>
+      <p>{copy.cases}</p>
     </div>
     <div class="home-gallery__grid">
       {

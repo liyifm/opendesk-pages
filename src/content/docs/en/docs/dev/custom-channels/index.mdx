@@ -1,0 +1,48 @@
+---
+navGroup: Custom distribution channels
+sidebar:
+  order: 60
+title: Custom distribution channels
+description: "Custom Plugin Marketplace and Benchmark Suite Channel: Inventory Management, Format Standards, Security Rules, and Local Debugging (since 0.3.10)"
+---
+
+A distribution channel is a hosted JSON manifest listing plugins or benchmark suites. OpenDesk periodically fetches it, displays its entries, and downloads and installs the archive a user selects. Since 0.3.10, teams can add their own channels for internal plugins or benchmark suites.
+
+OpenDesk has two built-in channel types:
+
+- **Plugin Channel**: The data source for the plugin market, the list includes plugin packages (`.zip` / `.tgz` / `.tar.gz`); see [Custom Plugin Channels](/en/docs/dev/custom-channels/plugins/).
+- **Benchmark Suite Channel**: The data source for the benchmark application, which includes benchmark suite packages (`.zip` / `.tar.gz` / `.tgz` / `.tar`); see [Custom Benchmark Suite Channel](/en/docs/dev/custom-channels/benchmarks/).
+
+## Add and Manage
+
+Open **Settings → Channel Settings** and choose plugin channels or benchmark channels. Each enabled channel gets a tab named after the channel in the corresponding app.
+
+Both types follow the same rules:
+
+- The official channel always appears first. You can enable or disable it. Its name and address are fixed, and it cannot be deleted.
+- Add up to **20 custom channels**. Each needs a name and a manifest URL.
+- Names may contain up to 80 characters and must be unique, ignoring case. URLs must also be unique.
+- In Settings, enter an HTTP or HTTPS manifest URL. Other schemes, including `file:`, are rejected.
+- When you add or edit a channel, OpenDesk fetches the manifest with a 15-second timeout and validates every entry. A single malformed entry prevents saving.
+- OpenDesk stores plugin channels under `applications.pluginmgr.channels` and benchmark channels under `applications.benchmark.channels` in `setting.json`. Both use `{ id, name, url, isEnabled }`. OpenDesk skips the fetch and hides the tab for disabled channels.
+
+## Parsing and Caching of Manifests
+
+- **Loading an existing channel.** OpenDesk skips malformed entries and logs a warning. If no usable entry remains, it treats the load as failed and falls back to the last successful cache.
+- **Cache lifetime.** Manifests are cached for five minutes. Refreshing from the plugin marketplace or benchmark app bypasses the cache.
+- **Relative download URLs.** OpenDesk resolves paths such as `plugins/demo.zip` relative to the manifest URL. If you move the manifest and its archives together, the same paths still work.
+- **Download protocol.** An HTTPS manifest may only link to HTTPS downloads. Plain HTTP downloads are allowed for a manifest hosted over HTTP or loaded from a local file during debugging.
+
+## Local debugging
+
+Provide environment variables at both locations to replace the official internal list with your own address for development and debugging:
+
+- Plugin Channel: `OPENDESK_PLUGIN_CATEGORY`
+- Benchmark Suite Channel: `OPENDESK_BENCHMARK_CATEGORY`
+
+Values can point to a local JSON file or the address of a self-built service. When pointing to a local file, the manifest reads the file directly each time (changes take effect immediately without going through the 5-minute cache). Relative addresses for manifest items are parsed based on the directory of the file. Plain HTTP download addresses will also be allowed.
+
+The list of official channels is hosted on gitcode and serves as an actual example of the format described in these two chapters, which can be directly referenced:
+
+- Official plugin channel: [OpenDesk-Community/official-plugin-registry](https://gitcode.com/OpenDesk-Community/official-plugin-registry) (list from the main branch's `category.json`)
+- Official Benchmark Suite Channel: [OpenDesk-Community/official-benchmark-registry](https://gitcode.com/OpenDesk-Community/official-benchmark-registry) (list from the main branch's `category.json`)

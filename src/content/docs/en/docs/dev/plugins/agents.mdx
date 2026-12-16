@@ -1,0 +1,195 @@
+---
+navGroup: Plugin development
+sidebar:
+  order: 50
+title: Register subagents
+description: "Declare sub-agents within the plugin that can be scheduled by the main Agent, supporting both static declaration in the `agents.md` directory and dynamic registration."
+---
+
+The `agent` capability lets a plugin contribute subagents that the main agent can assign subtasks to, just as it does with the built-in `explore` and `plan` subagents. Each has its own name, system prompt, and description of when to use it.
+
+## AgentDefinition parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | Yes | Name, unique within this plugin. |
+| `whenToUse` | `string` | Yes | Nonempty description of when the main agent should choose this subagent. |
+| `body` | `string` | Yes | System prompt. For static declarations, this comes from `agents.md`. |
+| `dispatchable` | `boolean` | No | Whether the main agent can assign subtasks to this subagent. Defaults to `true`. |
+
+## Example of Dynamic Registration with SDK
+
+~~~js
+import { definePlugin } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+  id: 'team-agents',
+  capabilities: ['agent'],
+  setup(ctx) {
+    return ctx.agents.register({
+      name: 'code-reviewer',
+      whenToUse: 'Reviewing code changes and pull requests.',
+      dispatchable: true,
+      body: [
+        '# Reviewer',
+        '',
+        'You are the code reviewer subagent provided by the team plugin.',
+        'Review the changes and rank your findings by severity. Leave the code unchanged.'
+      ].join('\n')
+    });
+  }
+});
+~~~
+
+## Example of Dynamic Registration Without SDK
+
+~~~js
+export default {
+  id: 'team-agents',
+  capabilities: ['agent'],
+  setup(ctx) {
+    return ctx.agents.register({
+      name: 'code-reviewer',
+      whenToUse: 'Reviewing code changes and pull requests.',
+      dispatchable: true,
+      body: [
+        '# Reviewer',
+        '',
+        'You are the code reviewer subagent provided by the team plugin.',
+        'Review the changes and rank your findings by severity. Leave the code unchanged.'
+      ].join('\n')
+    });
+  }
+};
+~~~
+
+`ctx.agents.register` returns a PluginRegistration, behaving consistently with other dynamic registrations: it is automatically released when the plugin is disabled, uninstalled, or reloaded.
+
+## Batch register from directory
+
+Agents are typically organized in a directory format: one directory corresponds to one Agent, containing `agents.md` (system prompt instructions) and optionally `agent.json` (metadata). This directory layout aligns with OpenDesk's custom sub-Agent (custom agent):
+
+~~~text
+team-agents/
+├── opendesk.plugin.json
+├── index.mjs
+└── agents/
+    ├── reviewer/
+    │   ├── agents.md      # Required: Agent's system prompt command body
+    │   └── agent.json     # Optional: name / when_to_use / dispatchable
+    └── helper/
+        └── agents.md      # When the default `agent.json` is missing, infer it based on the directory name and the first line of the document.
+~~~
+
+There are two ways to load such directories, and their directory parsing rules are identical.
+
+### ctx.agents.registerDirectory
+
+Scan and register directories in `setup(ctx)`, with paths relative to the plugin root directory (the directory containing `opendesk.plugin.json`):
+
+~~~js
+export default {
+  id: 'team-agents',
+  capabilities: ['agent'],
+  setup(ctx) {
+    // Scan the first-level subdirectories under ./agents, and register all Agents containing agents.md.
+    return ctx.agents.registerDirectory('./agents');
+  }
+};
+~~~
+
+`registerDirectory` returns a single PluginRegistration. When releasing, it removes all registered Agents from this scan. If any Agent in the directory is invalid (e.g., `agents.md` is empty, `agent.json` type is illegal, duplicate Agent names within the directory, etc.), the entire call rolls back without registering any of the agents from this scan.
+
+Use this approach to load which Agent directories based on `ctx.options` or the runtime environment:
+
+~~~js
+export default {
+  id: 'team-agents',
+  capabilities: ['agent'],
+  setup(ctx) {
+    const registrations = [ctx.agents.registerDirectory('./agents/core')];
+    if (ctx.options.enableExperimental) {
+      registrations.push(ctx.agents.registerDirectory('./agents/experimental'));
+    }
+    return async () => {
+      for (const registration of registrations.reverse()) await registration.dispose();
+    };
+  }
+};
+~~~
+
+### manifest resources.agents
+
+Declare statically in the manifest; no code needed in `setup(ctx)`, as it is directly loaded by PluginMgr before `setup`.
+
+~~~json
+{
+  "schemaVersion": 1,
+  "id": "team-agents",
+  "entry": "./index.mjs",
+  "apiVersion": 1,
+  "capabilities": ["agent"],
+  "resources": {
+    "agents": ["./agents"]
+  }
+}
+~~~
+
+The `setup` entry can be empty but must still exist and export a valid plugin object. Plugins that only provide static resources are advised to omit the `capabilities` in the entry, allowing the host to directly use the declarations in the manifest.
+
+### Choice between two methods
+
+| Comparison Item | resources.agents | ctx.agents.registerDirectory |
+| --- | --- | --- |
+| Declare location | `opendesk.plugin.json` or `package.json#opendesk` | The entry point's `setup(ctx)` |
+| Load time | PluginMgr loads it before `setup(ctx)`. | During `setup(ctx)`. |
+| Condition Control | Fixed loading; cannot decide based on `ctx.options` afterward. | You can decide based on `ctx.options`, the platform, or other runtime conditions. |
+| Unregistering | The plugin lifecycle controls removal. There is no separate registration handle. | Returns a PluginRegistration. Call dispose to remove it earlier. |
+| Directory Parsing Rules | Same | Same |
+| capability | The manifest/entry must include the agent. | The manifest/entry must include the agent. |
+
+When the Agent directory is fixed and published together with the plugin, prefer using `resources.agents`; use `ctx.agents.registerDirectory` when different directories need to be loaded based on configuration conditions. Do not load the same directory using both methods simultaneously, as this can cause plugin activation to fail due to duplicate Agent names.
+
+### Directory Parsing Rules
+
+- When the declared directory itself contains `agents.md`, this directory represents an Agent.
+- When the declaration directory does not directly contain `agents.md`, only scan its first-level subdirectories and load the directories that include `agents.md`.
+- All paths must be relative to the plugin root directory and resolve within the plugin root directory; absolute paths, paths that traverse beyond the root directory, and boundary symbolic links will be rejected.
+- `agents.md` must exist and not be empty;
+- When no Agent is found in the declared directory, it should be considered an error.
+
+Optional `agent.json` provides metadata:
+
+~~~json
+{
+  "name": "code-reviewer",
+  "when_to_use": "Reviewing code changes and pull requests.",
+  "dispatchable": false
+}
+~~~
+
+The missing fields shall be inferred according to the rules consistent with those for custom sub-Agents.
+
+| field | Inference Rules |
+| --- | --- |
+| `name` | Get the name of the agent directory |
+| `when_to_use` | The first heading in `agents.md`, without the leading `#`. Defaults to the directory name if empty. |
+| `dispatchable` | Defaulted to `true` and will not be inferred as unschedulable |
+
+A field of the wrong type in `agent.json`, such as a non-boolean `dispatchable`, causes plugin activation to fail.
+
+## Namespace and Renaming Rules
+
+When registering an Agent, the host registers it with a plugin ID as the scope, and the complete identifier for the Agent is `<plugin id>:<Agent name>`:
+
+- Different plugins can define agents with the same name, and registered agents will have non-conflicting IDs (e.g., `team-a:reviewer` and `team-b:reviewer`).
+- Each Agent name can only appear once within the same plugin; duplicate registration of the same name will cause the plugin activation to fail, and all previously created registrations will be rolled back.
+
+## Schedulability
+
+- `dispatchable: true` agents will appear in the main agent's dispatchable candidate list (as indicated by the `<agent>` frontmatter in the system prompt), where the main agent can select it to execute sub-tasks as described by `whenToUse`.
+- `dispatchable: false` agents are still registered and can be referenced by their full ID, but they will not enter the candidate list for subtasks.
+
+## Lifecycle
+
+Agents can be loaded as static resources by PluginMgr before `setup(ctx)`, or dynamically registered within `setup(ctx)` using `ctx.agents.register` or `ctx.agents.registerDirectory`. When plugins are disabled, uninstalled, or reloaded, all Agents will be released along with the plugin's other capabilities. After a reload, the full ID of the same Agent remains unchanged, ensuring that existing tasks referencing it remain valid.

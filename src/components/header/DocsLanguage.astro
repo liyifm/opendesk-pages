@@ -1,0 +1,72 @@
+---
+import { getEntry, render } from 'astro:content';
+import { pageLocale, localPath } from '../../lib/docs-locale.mjs';
+
+const path = Astro.url.pathname;
+const en = pageLocale(path) === 'en';
+
+const target = en ? 'zh-CN' : 'en';
+const doc = localPath(path, 'zh-CN');
+const route = doc.startsWith('/docs/') ? Astro.locals.starlightRoute : undefined;
+const counterpart = route
+  ? await getEntry('docs', localPath(doc, target).replace(/^\/|\/$/g, ''))
+  : undefined;
+const anchors: Record<string, string> = {};
+if (route && counterpart) {
+  const sections = (en ? route.entry : counterpart).data.sourceSections ?? {};
+  if (Object.keys(sections).length) {
+    for (const [english, chinese] of Object.entries(sections)) {
+      if (en) anchors[english] = chinese[0];
+      else for (const id of chinese) anchors[id] = english;
+    }
+  } else {
+    const { headings } = await render(counterpart);
+    const current = route.headings;
+    if (current.length === headings.length && current.every((h, i) => h.depth === headings[i].depth)) {
+      current.forEach((h, i) => { anchors[h.slug] = headings[i].slug; });
+    }
+  }
+}
+const otherPath = en && doc === '/404/' ? '/404.html' : localPath(path, target);
+---
+<a href={otherPath} data-docs-language={target}
+   data-anchors={counterpart ? JSON.stringify(anchors) : undefined} hreflang={target} lang={target} data-astro-reload>
+  {en ? '简体中文' : 'English'}
+</a>
+
+<script>
+  import { localPath, preferredLocale } from '../../lib/docs-locale.mjs';
+  const key = 'opendesk-docs-language';
+
+  function syncLinks() {
+    let saved = null;
+    try { saved = localStorage.getItem(key); } catch { /* Storage is optional. */ }
+    const locale = preferredLocale(saved, navigator.languages);
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-prefer-docs]')) {
+      link.pathname = localPath(link.pathname, locale);
+    }
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-docs-language]')) {
+      if (location.hash && location.pathname.includes('/docs/')) {
+        try {
+          const id = decodeURIComponent(location.hash.slice(1));
+          const pairs = link.dataset.anchors;
+          link.hash = pairs ? (JSON.parse(pairs)[id] ?? '') : location.hash;
+        } catch { link.hash = ''; }
+      } else link.hash = '';
+    }
+  }
+  document.addEventListener('click', (event) => {
+    const link = event.target instanceof Element && event.target.closest('a[data-docs-language]');
+    if (link) {
+      try { localStorage.setItem(key, link.getAttribute('data-docs-language')!); } catch {}
+    }
+  });
+  document.addEventListener('astro:page-load', syncLinks);
+  window.addEventListener('pageshow', syncLinks);
+  window.addEventListener('hashchange', syncLinks);
+  syncLinks();
+</script>
+
+<style>
+  a { white-space: nowrap; color: inherit; font-size: 0.875rem; }
+</style>

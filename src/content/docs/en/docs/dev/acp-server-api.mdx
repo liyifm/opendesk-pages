@@ -1,0 +1,243 @@
+---
+navGroup: Platform integration
+sidebar:
+  order: 39
+title: ACP server API
+description: "Instructions for initiating OpenDesk ACP (Agent Client Protocol) services, understanding the protocol capabilities, managing sessions, switching between models, and handling permissions."
+---
+
+OpenDesk implements the **agent side** of the [Agent Client Protocol (ACP)](https://agentclientprotocol.org/). ACP is an open protocol similar to LSP, designed to standardize communication between clients such as code editors and AI agents. Unlike the OpenCode mode, ACP mode does not use network ports. Clients launch OpenDesk as child processes, and exchange NDJSON-format JSON-RPC messages via **stdin/stdout**.
+
+This document is based on the protocol version **v1** (`@agentclientprotocol/sdk` 1.3.0). It describes only those APIs that are currently implemented in OpenDesk.
+
+:::note[Want to use it directly in VS Code?]
+For a graphical setup guide, see [Use OpenDesk in VS Code via ACP](/en/docs/quickstart/vscode/). This reference is for integration developers and ACP client authors.
+:::
+
+## The relationship between ACP mode and OpenCode mode
+
+`opendesk serve` supports two modes of operation, tailored for different access scenarios:
+
+| | ACP mode | OpenCode mode |
+| --- | --- | --- |
+| Launch command | `opendesk serve --mode acp` | `opendesk serve --mode opencode` |
+| Transmission methods | stdio (Subprocess: stdin/stdout) | HTTP + SSE (Network Port) |
+| Process model | The client starts OpenDesk as a child process. | OpenDesk runs as a persistent service. Clients connect to it. |
+| Authentication | No authentication required (local child processes) | HTTP Basic Auth |
+| Applicable scenarios | Editor/IDE integration (VS Code, Zed, etc.) | Remote invocation capabilities; compatible with OpenCode clients. |
+
+Both modes share the same AI Kernel: the task system, tools, skills, MCP, and permission systems are completely identical.
+
+## Enable the ACP service
+
+```shell
+opendesk serve --mode acp
+```
+
+After the process is started, the AI Kernel is initialized. Then, it waits for protocol messages through stdin/stdout. **No unnecessary output will be displayed in stdout** (this is a requirement of the protocol; unnecessary stdout output can disrupt the JSON-RPC message flow). Other outputs such as startup logs and plugin alerts will be automatically redirected to stderr, and they will be prefixed with `[acp stdout redirected]`.
+
+### Command line parameters
+
+| Parameters | Default value | Description |
+| --- | --- | --- |
+| `--mode acp` | `opencode` | Required. Choose ACP mode. |
+| `--model <alias>` | None | Lock all ACP sessions to one configured chat model alias. An unknown alias or a non-chat model causes startup to fail. While the lock is active, clients cannot switch to a different model. |
+| `--config-directory <path>` | Default configuration directory | Specify the OpenDesk application data directory. |
+
+:::caution[Parameters supported only in OpenCode mode]
+Options like `--port`, `--hostname`, `--cors`, `--password`, and `--username` are applicable only to HTTP servers in OpenCode mode. These options are ignored in ACP mode, as ACP mode does not involve network listening, and therefore no authentication is required.
+:::
+
+### Manual verification
+
+Directly run the command `opendesk serve --mode acp` in the terminal. If the cursor stops moving and there are no error messages displayed, it means that the service is ready. Messages sent from the ACP client will be transmitted through stdin/stdout. To exit, press Ctrl+C.
+
+:::note[📷 Screenshots for placement purposes only]
+**Images to be added:** Diagram showing the ACP architecture. ACP clients such as VS Code and Zed communicate with the OpenDesk Agent through the child process’s stdin/stdout (NDJSON JSON-RPC). The diagram illustrates the flow of messages: initialize → session/new → session/prompt → session/update.
+Recommended path: `src/assets/images/dev/acp/architecture.png`
+:::
+
+## Protocol capabilities (initialize)
+
+OpenDesk declared the following capabilities in its `initialize` response:
+
+```json
+{
+  "protocolVersion": 1,
+  "agentInfo": { "name": "opendesk", "title": "OpenDesk" },
+  "agentCapabilities": {
+    "loadSession": false,
+    "promptCapabilities": {
+      "image": false,
+      "audio": false,
+      "embeddedContext": true
+    },
+    "sessionCapabilities": {
+      "close": {},
+      "list": {}
+    }
+  }
+}
+```
+
+- **Protocol Version Negotiation**: If the client’s requested `protocolVersion` matches that of OpenDesk, the original value is returned. Otherwise, the version supported by OpenDesk is returned (currently `1`).
+- `loadSession: false`: Does not support restoring historical sessions. It is necessary to create a new session using `session/new` after each connection.
+- `image/audio: false` – Images and audio content in the prompt will be discarded and replaced with placeholder text.
+- `embeddedContext: true`: Supports the processing of embedded resource content (see conversion rules below).
+- **`sessionCapabilities`**: Supports `session/list` and `session/close` operations.
+- `authenticate`: Accepts requests without the need for authentication. Returns success directly.
+
+## Session Management
+
+### session/new
+
+Creating a new session. **`cwd` must be an absolute path; otherwise, an invalid parameter error will be returned.**
+
+```json
+{ "cwd": "D:/Projects/demo" }
+```
+
+The response includes the `sessionId` (UUID), the current mode status (`modes`), and the model status (`models`).
+
+**Model selection order** for a new session:
+
+1. Launch parameter `--model`: The model locked by the launch option.
+2. The default model for ACP self-persistence (`<config-dir>/servers/acp/state.json`). If it still appears in the current list of models, then it will be used.
+3. OpenDesk global default model (the `default_model` field in `setting.json`)
+4. The first chat model in the list of models
+
+The default model of ACP is stored independently in the `servers/acp/state.json` file. This separation from the overall configuration of OpenDesk helps to prevent any changes in the model used during ACP sessions from affecting the default settings for the desktop or CLI interface. If the saved alias is no longer valid, OpenDesk clears it and uses the next available model in the selection order.
+
+### session/prompt
+
+Submit a round of conversations to the session. In the same session, prompts will be executed **sequentially**: new prompts will only be processed after the previous round is completed.
+
+The `prompt` parameter represents an array of `ContentBlock` objects. OpenDesk converts these objects into plain text according to the following rules:
+
+| ContentBlock type | Handling methods |
+| --- | --- |
+| `text` | Leave it as it is |
+| `resource_link` | Changed to `Referenced resource: <title>\n<uri>` for reference text. |
+| `resource` (text) | Changed to `Embedded resource: <uri>\n<content>`. |
+| `resource` (binary format) | Discarded. Only placeholder descriptions are retained. |
+| `image` / `audio` | Discard (Multi-modal input is not supported currently.) |
+
+The prompt must contain at least one piece of text; otherwise, “invalid params” will be returned.
+
+The response returns `stopReason`:
+
+- `end_turn` – Normal conclusion.
+- `cancelled` – The user canceled the current turn using `session/cancel`, or the task was actively stopped.
+
+### session/cancel
+
+This notification stops the current turn in the specified session. It takes no response. The in-flight prompt ends with `stopReason: cancelled`.
+
+### session/set_mode
+
+Switching between execution modes. The OpenDesk main agent supports the following modes:
+
+| Mode ID | Description |
+| --- | --- |
+| `standard` | Standard mode (default). Critical operations require confirmation. |
+| `plan` | In the planning mode, first develop a plan, then execute it. |
+| `solo` | Efficiency mode: reduces the number of acknowledgments and interruptions. |
+| `readonly` | Read-only mode. Only read operations are allowed. |
+| `unlimited` | Full permissions have been granted. |
+
+After the switch is successful, OpenDesk will send a notification called `current_mode_update` to update the UI on the client side. Additionally, when the agent in Plan mode finishes drafting a plan and asks for approval, it can also initiate a mode change (see [Interactive Forms](#interactive-forms-elicitation-methods)).
+
+### session/set_model
+
+Switching between session models (the unstable extension method in ACP). `modelId` must be a configured **chat model alias**; otherwise, an “invalid params” error will be returned. After the switch is successful, the model will be persisted as the ACP default for subsequent new sessions.
+
+If the `--model` parameter is specified during startup, the model will be locked. In this case, any attempt to switch to another model will result in an “invalid params” error (e.g., `model is locked to: <alias>`). Requesting the already locked alias succeeds.
+
+### session/list and session/close
+
+- `session/list`: Lists the sessions that are currently active in the process. You can filter the results based on `cwd`. The results are displayed in reverse order based on the update time. The returned values include `sessionId`, `cwd`, `title` (task name), and `updatedAt`.
+- `session/close`: Stops the session task, clears its state, and removes the session. An unknown `sessionId` returns a resource-not-found error.
+
+## Session Update Notification (session/update)
+
+During a conversation, OpenDesk converts the task status into notifications in the format of `session/update`, which are then sent to the client.
+
+| SessionUpdate type | Content |
+| --- | --- |
+| `agent_message_chunk` | Agent response text (stream-based incremental updates) |
+| `agent_thought_chunk` | Agent thinks/reasoning text (stream-based incremental updates) |
+| `user_message_chunk` | Echoes the user message so clients such as vscode-acp can identify conversation turn boundaries. |
+| `tool_call` | Tool invocation has begun. Includes title, kind, status, location, and original parameters. |
+| `tool_call_update` | Tool call status or result update (`pending` → `in_progress` → `completed` or `failed`) |
+| `current_mode_update` | Current execution mode has changed. |
+
+OpenDesk infers `kind` from substrings in the **tool name**:
+
+| Name contains | Kind |
+| --- | --- |
+| `read`, `extract` | `read` |
+| `write`, `edit`, `patch` | `edit` |
+| `grep`, `glob`, `search` | `search` |
+| `bash`, `zsh`, `powershell`, `shell` | `execute` |
+| `fetch`, `web` | `fetch` |
+| `delete`, `remove` | `delete` |
+| `move`, `rename` | `move` |
+| `think`, `plan` | `think` |
+| `mode` | `switch_mode` |
+| No match | `other` |
+
+OpenDesk derives `locations` from the tool arguments (`path`, `filePath`, `cwd`, or a URL) so the client can locate the affected resources.
+
+Each update comes with an `_meta.opendesk` extension field, which can be used by clients who require precise alignment with the internal message structure of OpenDesk.
+
+```json
+{
+  "sessionUpdate": "tool_call",
+  "_meta": {
+    "opendesk": {
+      "blockId": "msg_01:3:tool_call",
+      "messageId": "msg_01",
+      "partIndex": 3,
+      "partType": "tool_call",
+      "toolCallId": "msg_01:3:0:ReadFile",
+      "toolCallIndex": 0
+    }
+  }
+}
+```
+
+## Permission requests (session/request_permission)
+
+Similar to the desktop version/CLI, OpenDesk will ask for permission before performing sensitive operations such as file writing and command execution. In ACP mode, this is done through the standard `session/request_permission` request sent to the client. Three options are available:
+
+| optionId | behavior |
+| --- | --- |
+| `allow_once` | Only this operation is allowed. |
+| `allow_always` | Allow this operation and remember approval for the resource path prefix shown in the option name. |
+| `reject_once` | Reject this request |
+
+Treat a `cancelled` response as a denial, including when the user closes the dialog or sends `session/cancel`. Clients can display the supplied `title`, `kind`, `locations`, and `rawInput`. The latter includes resources awaiting approval and the prefixes the user can choose to remember.
+
+:::note[📷 Screenshots for placement purposes only]
+**Screenshots are pending:** The permission dialog box for OpenDesk in VS Code (with buttons to “Allow once”, “Always allow”, and “Reject”).
+Recommended path: `src/assets/images/dev/acp/permission-prompt.png`
+:::
+
+## Interactive forms (elicitation methods)
+
+In addition to permission confirmation, OpenDesk involves two types of interactions that require user participation. Both scenarios prioritize the use of ACP’s **elicitation** functionality. If the client does not support this feature, the process will automatically switch to a more traditional approach, involving individual inquiries via `session/request_permission`.
+
+- **AskUser**: The agent asks the user questions that involve multiple-choice options/forms (e.g., when the user needs to make choices between several options).
+- **Exit Plan Mode (ExitPlanMode):** In Plan mode, the agent submits plans for user confirmation. After confirmation, you can switch to “standard” mode for standard execution, or “solo” mode for efficient execution. OpenDesk will then send the `current_mode_update` message.
+
+:::note[📷 Screenshots for placement purposes only]
+**Screenshots are pending:** The Plan mode interface in VS Code shows the plan summary along with options for “Standard Mode Execution”, “Efficiency Mode Execution”, or “Stay in Plan Mode”.
+Recommended path: `src/assets/images/dev/acp/exit-plan-mode.png`
+:::
+
+## Known limitations
+
+- **LoadSession is not supported:** Once the connection is severed, the session is lost, and it becomes impossible to restore previous sessions across connections.
+- **Multi-modal input is not supported**: Images and audio content in the prompt will be discarded. If you need the Agent to process images, please use file paths instead.
+- **Limited rendering of tool output**: Due to the limitations of the ACP protocol, clients typically cannot display rich content such as diff outputs or terminal messages. Only the titles and statuses of the tool calls are displayed.
+- **Sessions are stored in process memory**: The `session/list` command allows users to view sessions created by the current process only. This functionality is not compatible with the task lists in the desktop version or CLI interface.

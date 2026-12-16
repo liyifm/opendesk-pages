@@ -1,0 +1,184 @@
+---
+navGroup: Plugin development
+sidebar:
+  order: 55
+title: Integrate an MCP marketplace
+description: "Integrate custom content sources into the MCP Manager plugin: search, detail parsing, and installation configuration generation"
+---
+
+import VersionNote from '../../../../../../components/VersionNote.astro';
+
+<VersionNote since="0.3.7" />
+
+A registry is a source in the MCP marketplace. Each source has its own tab for searching and installing servers. With the `registry` capability and `ctx.registry.registerMcpRegistry`, a plugin can expose an MCP server catalog through the same UI, agent tools, and installation flow as a built-in source.
+
+The built-in [matrix](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/matrix) and [modelscope](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/modelscope) plugins each provide an MCP catalog and a skill catalog. For a plugin that supplies only skills, see [Register a skill marketplace](/en/docs/dev/plugins/skill-market/).
+
+## Capability Declaration
+
+Both the manifest and entry object need to declare the `registry` capability:
+
+~~~json
+{
+  "schemaVersion": 1,
+  "id": "my-brand",
+  "displayName": "My Brand",
+  "entry": "./index.mjs",
+  "apiVersion": 1,
+  "capabilities": ["registry"]
+}
+~~~
+
+## ctx.registry API
+
+| Methods / Fields | Type | Explanation |
+| --- | --- | --- |
+| `registry.fetch` | `function` | Use this function for all network requests in the registry implementation. It uses the OpenDesk proxy settings. |
+| `registry.registerMcpRegistry` | `function` | Integrate an MCP content source and return PluginRegistration |
+| `registry.registerSkillRegistry` | `function` | Integrate a skill content source, see [Integrating Skill Market via Plugin](/en/docs/dev/plugins/skill-market/) |
+
+Choose a registry `id` that is unique across plugins. It serves as the prefix for `installUrl`. The host makes the registry available through the MCP Manager and agent tools such as `listMcpRegistries`, `searchMcpRegistry`, and `installFromRegistry`. If you disable the plugin, the host removes its registry from the marketplace on reload. Reopen an existing marketplace page to see the change.
+
+## Definition of MCP content source
+
+| field | Type | Required | Explanation |
+| --- | --- | --- | --- |
+| `id` | `string` | Yes | Content source identifier, in the same format as the plugin ID; it also serves as the `installUrl` prefix (`id:`), ensuring global uniqueness across plugins. |
+| `label` | `string` | Yes | Display Name (Market Tab Text) |
+| `icon` | `string` | No | emoji icon in the GUI, defaults to `🧩` |
+| `iconClass` | `string` | No | Reserved icon style class name, default to `id` |
+| `slogan` | `string` | No | Popular item page slogan; defaults to host default text |
+| `guiHidden` | `boolean` | No | `true` when the tab is not available in the GUI market (the agent tool is still usable) |
+| `search` | `function` | Yes | `search(options?) => Promise<McpSearchResult>` accepts the same parameters as skill search: `query`, `page`, `limit`, `apiKey`, `cursor`, and `categoryFilter`. |
+| `getDetail` | `function` | Yes | `getDetail(id) => Promise<RegistryMcp \| null>` returns the configuration used by `installFromRegistry`. |
+
+`McpSearchResult`：
+
+| field | Type | Required | Explanation |
+| --- | --- | --- | --- |
+| `mcps` | `RegistryMcp[]` | Yes | Current page entries |
+| `total` | `number` | No | Total (for pagination display) |
+| `hasMore` | `boolean` | No | Is there a next page? |
+| `nextCursor` | `string` | No | Next cursor for pagination using cursor-based approach |
+| `message` | `string` | No | Prompt text displayed above search results |
+
+Entries in `mcps` (RegistryMcp):
+
+| field | Type | Required | Explanation |
+| --- | --- | --- | --- |
+| `id` | `string` | Yes | Item unique identifier; install link is `id:` + this value (use `encodeURIComponent` if it contains special characters) |
+| `name` | `string` | Yes | Server Name |
+| `description` | `string` | Yes | Description |
+| `source` | `string` | Yes | Source identifier, typically consistent with the content source `id`. |
+| `installUrl` | `string` | Yes | Registry ID followed by a colon and the entry ID |
+| `configuration` | `string` | No | Installable MCP configuration JSON (in `mcpServers` format); during installation, the host resolves the command/url/env, etc. |
+| `canInstall` | `boolean` | Yes | Is installable (requires `configuration`)? |
+| displayName / author / repository / logo / deployType / serverType / downloads / stars / views / updateTime / tags / categories | — | No | Details popup and card display fields |
+
+## installUrl and Installation Process
+
+Build `installUrl` from the registry ID, a colon, and the entry ID (for example, `my-brand-mcps:calendar`). During installation, the host calls `getDetail` with the entry ID and reads the `mcpServers` object from the returned `configuration` JSON to create the local configuration. If the entry ID contains special characters, encode that ID with `encodeURIComponent` when building the link and decode it inside `getDetail`.
+
+The `configuration` format aligns with the standard MCP configuration, and can be expressed via stdio or a remote Server.
+
+~~~json
+{
+  "mcpServers": {
+    "my-server": { "command": "npx", "args": ["-y", "@my-brand/my-server"] }
+  }
+}
+~~~
+
+## Example
+
+Using the SDK:
+
+~~~js
+import { definePlugin } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+  id: 'my-brand',
+  capabilities: ['registry'],
+  setup(ctx) {
+    ctx.registry.registerMcpRegistry({
+      id: 'my-brand-mcps',
+      label: 'My Brand MCPs',
+      async search(options = {}) {
+        const query = options.query || '';
+        const res = await ctx.registry.fetch(
+          `https://registry.my-brand.example/mcps?q=${encodeURIComponent(query)}`,
+          { headers: { Accept: 'application/json' } }
+        );
+        const data = await res.json();
+        return {
+          mcps: data.items.map((item) => ({
+            id: item.slug,
+            name: item.name,
+            description: item.summary,
+            source: 'my-brand-mcps',
+            installUrl: `my-brand-mcps:${item.slug}`,
+            canInstall: Boolean(item.configuration),
+            configuration: item.configuration
+          })),
+          total: data.total,
+          hasMore: false
+        };
+      },
+      async getDetail(id) {
+        return {
+          id,
+          name: id,
+          description: 'My Brand MCP server',
+          source: 'my-brand-mcps',
+          installUrl: `my-brand-mcps:${id}`,
+          configuration: JSON.stringify({
+            mcpServers: { [id]: { command: 'npx', args: ['-y', `@my-brand/${id}`] } }
+          }),
+          canInstall: true
+        };
+      }
+    });
+  }
+});
+~~~
+
+Without the SDK, use the same plain object as the default export:
+
+~~~js
+export default {
+  id: 'my-brand',
+  capabilities: ['registry'],
+  setup(ctx) {
+    ctx.registry.registerMcpRegistry({
+      id: 'my-brand-mcps',
+      label: 'My Brand MCPs',
+      async search() {
+        return { mcps: [], total: 0, hasMore: false };
+      },
+      async getDetail(id) {
+        return null;
+      }
+    });
+  }
+};
+~~~
+
+## Built-in Brand Plugin Reference
+
+Built-in Integration: MCP Content Source Brand Plugin
+
+| plugin | Source of integrated content | Explanation |
+| --- | --- | --- |
+| [matrix](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/matrix) | MCP `matrix` + skill `matrix` | OpenHarmony Matrix Market |
+| [modelscope](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/modelscope) | MCP `modelscope-mcp` + Skill `modelscope` | ModelScope (ModelScope Community) Marketplace |
+
+In the plugin center, you can enable or disable plugins independently by brand; after disabling, the corresponding market tab will be removed from the page upon a new opening, and it will be restored when re-enabled.
+
+## Behavior and Notes
+
+- The return values of `search` and `getDetail` must be plain, structured-clonable data (to be passed across threads to the market search side in the worker), and should not include functions or host objects.
+- Network requests within the content source use `ctx.registry.fetch` to inherit the host proxy configuration; directly using the global `fetch` would bypass the proxy.
+- `id` is the installation link prefix, and during registration, the host performs a cross-plugin global uniqueness check. Duplicate registration will cause the plugin `setup` to fail and rollback the registered items.
+- Before each market read, the host re-fetches the current effective content source set: plugins are reloaded with definitions replaced (not duplicated), and content sources from disabled/uninstalled plugins are removed from the market.
+- `guiHidden` affects only the GUI market tab; the agent tool can still search for and install content from this source.
+- A plugin can simultaneously call `registerSkillRegistry` and `registerMcpRegistry`, with the two types of content sources not affecting each other.

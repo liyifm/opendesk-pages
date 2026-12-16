@@ -11,7 +11,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "check:links": "node scripts/check-internal-links.mjs",
-    "test": "node --test tests/",
+    "test": "node --test",
     "preview": "astro preview",
     "pages:dev": "wrangler pages dev",
     "pages:deploy": "pnpm build && wrangler pages deploy"

@@ -10,9 +10,10 @@ interface Props {
 }
 
 const { item, variant, compact = false } = Astro.props;
+const en = Astro.url.pathname.startsWith('/en/');
 const isNightly = variant === 'nightly';
 
-const formatDate = new Intl.DateTimeFormat('zh-CN', {
+const formatDate = new Intl.DateTimeFormat(en ? 'en' : 'zh-CN', {
   year: 'numeric',
   month: 'long',
   day: 'numeric',
@@ -24,8 +25,8 @@ const isExternalLink = (os: DownloadOs, url: string) => os === 'harmonyos' && !i
 
 /** 平台名已经在标题里，每个安装包只标架构 */
 const archLabels: Record<DownloadOs, Partial<Record<CpuArch, string>>> = {
-  windows: { x86: 'x86（64 位）', arm64: 'ARM64' },
-  macos: { arm64: 'Apple 芯片', x86: 'Intel 芯片' },
+  windows: { x86: en ? 'x86 (64-bit)' : 'x86（64 位）', arm64: 'ARM64' },
+  macos: { arm64: en ? 'Apple silicon' : 'Apple 芯片', x86: en ? 'Intel' : 'Intel 芯片' },
   harmonyos: {},
   android: { arm64: 'ARM64' },
 };
@@ -59,7 +60,7 @@ const buildBlock = (
     const external = isExternalLink(os, asset.url);
     return {
       label:
-        (asset.arch && archLabels[os][asset.arch]) || (external ? '应用市场安装' : asset.label),
+        (asset.arch && archLabels[os][asset.arch]) || (en ? (external ? 'Install from AppGallery' : 'Download installer') : (external ? '应用市场安装' : asset.label)),
       url: asset.url,
       external,
       badge: external ? '' : assetExt(asset.url),
@@ -73,10 +74,10 @@ const rowVersion = (item: DownloadItem) => (item.category === 'stable-release' ?
 
 const blocks: PlatformBlock[] = item
   ? [
-      buildBlock('windows', 'Windows 安装包下载', item.windows, rowVersion(item)),
-      buildBlock('macos', 'macOS 安装包下载', item.macos, rowVersion(item)),
-      buildBlock('harmonyos', 'HarmonyOS 安装链接', item.harmonyos, rowVersion(item)),
-      buildBlock('android', 'Android 安装包下载', item.android, rowVersion(item)),
+      buildBlock('windows', en ? 'Windows' : 'Windows 安装包下载', item.windows, rowVersion(item)),
+      buildBlock('macos', en ? 'macOS' : 'macOS 安装包下载', item.macos, rowVersion(item)),
+      buildBlock('harmonyos', en ? 'HarmonyOS' : 'HarmonyOS 安装链接', item.harmonyos, rowVersion(item)),
+      buildBlock('android', en ? 'Android' : 'Android 安装包下载', item.android, rowVersion(item)),
     ].filter((block) => block.rows.length > 0)
   : [];
 ---
@@ -88,10 +89,10 @@ const blocks: PlatformBlock[] = item
         <header class="download-card__header">
           <div>
             <h2 class="download-card__version">OpenDesk {item.version}</h2>
-            <p class="download-card__date">{formatDate.format(item.date)}发布</p>
+            <p class="download-card__date">{en && 'Released '}{formatDate.format(item.date)}{!en && '发布'}</p>
           </div>
           <span class="download-card__badge download-card__badge--stable">
-            {isNightly ? '每日构建' : '稳定版'}
+            {isNightly ? (en ? 'Nightly' : '每日构建') : (en ? 'Stable' : '稳定版')}
           </span>
         </header>
       )}
@@ -101,7 +102,7 @@ const blocks: PlatformBlock[] = item
       {item.cli && (
         <div class="download-cli">
           <div>
-            <span class="download-cli__label">Cli 命令行工具</span>
+            <span class="download-cli__label">{en ? 'Command-line installation' : 'Cli 命令行工具'}</span>
             <code class="download-cli__command">{item.cli}</code>
           </div>
           <button
@@ -109,7 +110,7 @@ const blocks: PlatformBlock[] = item
             type="button"
             data-copy-text={item.cli}
           >
-            复制
+            {en ? 'Copy' : '复制'}
           </button>
         </div>
       )}
@@ -142,30 +143,30 @@ const blocks: PlatformBlock[] = item
 
       {item.harmonyos.some((asset) => isHapFile(asset.url)) && (
         <p class="download-signing-note">
-          HarmonyOS 安装提示：下载 <code>.hap</code> 后，需要通过{' '}
+          {en ? 'Before installing a downloaded ' : 'HarmonyOS 安装提示：下载 '}<code>.hap</code>{en ? ' on HarmonyOS, sign it using ' : ' 后，需要通过 '}
           <a href="https://developer.huawei.com/consumer/cn/deveco-studio/" target="_blank" rel="noreferrer">
             DevEco Studio
           </a>{' '}
-          或{' '}
+          {en ? 'or ' : '或 '}
           <a href="https://github.com/likuai2010/auto-installer/" target="_blank" rel="noreferrer">
             Auto-installer
           </a>{' '}
-          手动签名后安装。
+          {en ? '.' : '手动签名后安装。'}
         </p>
       )}
 
       {!compact && (
         <footer class="download-card__links">
-          <a href={item.noteUrl}>查看版本说明 →</a>
+          <a href={item.noteUrl}>{en ? 'Release notes →' : '查看版本说明 →'}</a>
         </footer>
       )}
     </article>
   ) : (
     <article class="download-card">
-      <h2 class="download-card__version">暂无可用版本</h2>
-      <p class="download-card__summary">当前分类还没有可下载的版本。</p>
+      <h2 class="download-card__version">{en ? 'No releases available' : '暂无可用版本'}</h2>
+      <p class="download-card__summary">{en ? 'There are no downloads in this category yet.' : '当前分类还没有可下载的版本。'}</p>
       <footer class="download-card__links">
-        <a href="/news/">查看历史版本</a>
+        <a href={en ? '/en/news/' : '/news/'}>{en ? 'Browse past releases' : '查看历史版本'}</a>
       </footer>
     </article>
   )
@@ -201,9 +202,9 @@ const blocks: PlatformBlock[] = item
         const originalLabel = button.textContent ?? '复制';
         try {
           await writeClipboardText(text);
-          button.textContent = '已复制';
+          button.textContent = document.documentElement.lang === 'en' ? 'Copied' : '已复制';
         } catch {
-          button.textContent = '复制失败';
+          button.textContent = document.documentElement.lang === 'en' ? 'Copy failed' : '复制失败';
         }
 
         window.setTimeout(() => {

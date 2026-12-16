@@ -1,0 +1,90 @@
+---
+navGroup: Getting to know OpenDesk
+sidebar:
+  order: 4
+title: Model configuration
+description: Connect a model provider and set the default model for Desktop or the CLI.
+sourceSections:
+  set-up-a-provider-in-desktop: ["在桌面端中配置自定义模型","在配置向导中设置模型"]
+  add-another-provider: ["添加模型提供方"]
+  add-a-model: ["添加模型"]
+  add-an-embedding-model-for-semantic-search: ["添加向量嵌入模型"]
+  choose-the-default-chat-model: ["设置默认模型"]
+  configure-the-cli: ["在-cli-中配置自定义模型","添加模型提供方-1","添加模型-1","设置默认模型-1"]
+  configure-a-team-deployment: ["通过修改配置文件添加模型"]
+---
+
+OpenDesk does not supply a model or provider account. Desktop and the CLI both need access to a model service. Bring your own provider account and key, or use a model hosted on your network.
+
+## Set up a provider in Desktop
+
+The setup wizard opens on first launch. To run it again, open Settings and choose **Setup Wizard** → **Run Wizard**. Continue without signing in and open the **Model** step.
+
+![Model setup](../../../../../assets/images/en/quickstart/desktop/model-setup.jpg)
+
+Choose your provider. For example, choosing DeepSeek fills in its protocol and API address. Create a key in the [DeepSeek console](https://platform.deepseek.com/), paste it in the key field, and select or enter the model name supplied by your provider. Click **Verify and save**.
+
+![Model service settings](../../../../../assets/images/en/quickstart/desktop/step2-filled.jpg)
+
+For an unlisted provider, select **Custom** and enter the endpoint and protocol. OpenDesk supports OpenAI-compatible and Anthropic-compatible services. For an internal deployment, ask your administrator for the endpoint and key. To suggest a preset for an established model provider's official service, [open an issue](https://gitcode.com/openharmony-robot/OpenDesk/issues). Use Custom for third-party gateways.
+
+### Add another provider
+
+In Settings, click **Add provider**. Hover over a provider card to edit or remove it.
+
+![Provider cards in Settings](../../../../../assets/images/en/introduction/config/provider.png)
+
+By default OpenDesk uses the system proxy. If an internal model service needs a direct connection, select **Disable Proxy** for that provider.
+
+![Endpoint, protocol, key, and proxy settings](../../../../../assets/images/en/introduction/config/provider2.png)
+
+### Add a model
+
+In model settings, click **Add Model**. Pick the provider, give the model a local display name, and enter the exact model ID used by the service. Add the models you use individually.
+
+![Form for adding a chat model](../../../../../assets/images/en/introduction/config/model.png)
+
+You can set the reasoning mode and context window. Leave the context window blank to let OpenDesk look it up by model name. Override the value if your deployment has a lower limit. For example, a server may expose a 128K window for a model listed as 256K. Setting 128K lets OpenDesk compact the conversation before the server runs out of room. A lower limit can also help if a quantized model's responses degrade at long context lengths.
+
+### Add an embedding model for semantic search
+
+The [local knowledge base](/en/docs/advanced/knowledge-base/) can match passages by meaning. It needs an embedding model to turn document text into vectors. In **Add Model**, choose **Embedding Model**. Enter the provider, display name, and model ID, then click **Verify and Add** to test the embedding endpoint and add the model.
+
+![Embedding model settings](../../../../../assets/images/en/introduction/config/embedmodel.png)
+
+The local index requires **1,024 values per vector**. A model with a different default dimension, such as 4,096, can still work if its endpoint supports returning 1,024. Examples include BAAI/bge-m3, BAAI/bge-large-zh-v1.5, and text-embedding-v3. Outputs of 1,536 or 3,072 values (the usual sizes for text-embedding-3-small and text-embedding-3-large) fail the dimension check.
+
+Under **Default Model Selection**, select the embedding model for **Embedding Model**. Without one you can still find files by name or title.
+
+### Choose the default chat model
+
+In **Default Model Selection**, set **Default Chat Model** to the model you want for new tasks. You can leave the other slots empty unless you need an embedding model.
+
+![Default model selection](../../../../../assets/images/en/introduction/config/default_model.png)
+
+The model picker below the message box on the home or new-task screen also changes the default. Switching models inside an existing task changes that task alone.
+
+## Configure the CLI
+
+Type `/config` to open settings.
+
+![CLI settings menu](../../../../../assets/images/en/introduction/config/cli_config.png)
+
+1. Open **Model Provider Config**. Select a preset and press **Enter**, or scroll to **Custom**.
+2. Check the API address and protocol, then enter the key. Leave **Disable Proxy** set to **No** to use the system proxy. Select **Yes** for a direct connection.
+3. Add the model under model settings. For an embedding model choose **embedding** as its type. The CLI skips chat-only fields such as reasoning mode. The same 1,024-dimension requirement applies.
+4. Open **Default Model Config**. Select the default chat model field and use the left and right arrows to choose a model. The chat model is all you need to start a conversation. The CLI also has slots for embedding and reranking models.
+
+![CLI provider list](../../../../../assets/images/en/introduction/config/cli_provider.png)
+
+![Editing the selected provider](../../../../../assets/images/en/introduction/config/cli_provider2.png)
+
+![Default model settings in the CLI](../../../../../assets/images/en/introduction/config/cli_default_model.png)
+
+On the CLI home screen, `/model` switches the default. Inside a running task it switches only that task. For example, you can pick a multimodal model for an image task and keep your usual model for coding.
+
+![The model picker in the CLI](../../../../../assets/images/en/introduction/config/cli_default_model_2.png)
+
+## Configure a team deployment
+
+To provision provider settings from an installation script, see the [configuration file reference](/en/docs/dev/config-format/).

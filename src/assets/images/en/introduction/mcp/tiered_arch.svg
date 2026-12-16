@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="545" viewBox="0 0 900 545" role="img" aria-labelledby="title desc">
+  <title id="title">How OpenDesk loads MCP tools</title>
+  <desc id="desc">The worker discovers tools. The application partitions them by server within a 16,000-character budget. Eager tools register directly. Deferred tools are searched, inspected and called through the gateway. Both paths call the worker.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#526575"/></marker>
+    <style>text{font:16px system-ui,sans-serif;fill:#182f40;text-anchor:middle}.head{font-weight:650;font-size:19px}.code{font:16px monospace}.sub{font-size:14px}.line{fill:none;stroke:#526575;stroke-width:2;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="900" height="545" rx="12" fill="#f7fafb"/>
+  <rect x="90" y="15" width="720" height="78" rx="8" fill="#dceaf3"/>
+  <text class="head" x="450" y="45">McpMgrWorker · child process</text>
+  <text x="450" y="73">Connect to MCP servers and discover their tools</text>
+  <path class="line" d="M450 93v49"/>
+  <text class="code" x="575" y="122">getDiscoveredTools</text>
+  <rect x="90" y="145" width="720" height="88" rx="8" fill="#e8e4f4"/>
+  <text class="head" x="450" y="174">McpMgrApplication.getToolsets()</text>
+  <text x="450" y="201">Group tools by server and compare definitions against the 16,000-character budget.</text>
+  <path class="line" d="M450 233v24H215v32"/><path class="line" d="M450 233v24h235v32"/>
+  <rect x="32" y="294" width="366" height="138" rx="8" fill="#dcefe3"/>
+  <text class="head" x="215" y="327">Eager · within budget</text>
+  <text x="215" y="359">Register each MCPTool directly.</text>
+  <text x="215" y="389">Use its existing name and arguments.</text>
+  <rect x="415" y="294" width="453" height="138" rx="8" fill="#fae9d7"/>
+  <text class="head" x="642" y="324">Deferred · largest servers first</text>
+  <text class="sub" x="642" y="353">mcpSearchTools → find summaries (up to 240 characters)</text>
+  <text class="sub" x="642" y="380">mcpGetTool → load the full definition</text>
+  <text class="sub" x="642" y="407">mcpCallTool → forward the call</text>
+  <path class="line" d="M215 432v25h235v24"/><path class="line" d="M642 432v25H450v24"/>
+  <rect x="200" y="486" width="500" height="42" rx="8" fill="#dceaf3"/>
+  <text class="code" x="450" y="513">callWorker → callMcpTool</text>
+</svg>

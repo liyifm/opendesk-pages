@@ -15,7 +15,7 @@ const hideFooter = frontmatter.hideFooter ?? false;
 ---
 
 <!doctype html>
-<html lang="zh-CN">
+<html lang={Astro.url.pathname.startsWith('/en/') ? 'en' : 'zh-CN'}>
   <head>
     <meta charset="utf-8" />
     <script is:inline>

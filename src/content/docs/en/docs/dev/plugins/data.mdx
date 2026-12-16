@@ -1,0 +1,133 @@
+---
+navGroup: Plugin development
+sidebar:
+  order: 45
+title: Store plugin data
+description: "Use `ctx.dataDir` to save plugin state, cache, and account files, and to maintain data across overwrites, re-installs, and uninstalls."
+---
+
+import VersionNote from '../../../../../../components/VersionNote.astro';
+
+`ctx.pluginDir` is the code directory for plugins: Overwriting the installation will replace it entirely, and uninstalling will remove it. Writing state files, cache, or account information there will result in all being lost with a single upgrade.
+
+OpenDesk prepares a separate private data directory for each plugin, which plugins can access via `ctx.dataDir` to get the absolute path. This directory is separated from the plugin code directory, ensuring that content within it is not affected by installation, updates, disabling, and then re-enabling. When uninstalling, the directory is default retained, and upon reinstalling the same plugin ID, the existing data can be directly inherited.
+
+`ctx.dataDir` is a regular property and does not require any capability declaration.
+
+<VersionNote since="0.3.10" />
+
+## Directory Location
+
+~~~text
+<OpenDesk-config-directory>/plugins/.pluginmgr/data/<plugin-id>/
+~~~
+
+For example, when the plugin ID is `team-helper`:
+
+~~~text
+plugins/
+├── .pluginmgr/
+│   ├── registry.json
+│   ├── data/
+│   │   └── team-helper/          # `ctx.dataDir` points to here
+│   └── trash/
+└── team-helper/                  # ctx.pluginDir (code directory)
+~~~
+
+The data directory is located under `.pluginmgr` and does not participate in plugin scanning: files placed here will never be loaded as plugins, and plugins will not be re-discovered due to additional data files. The directory name is **plugin id**, unrelated to the plugin directory name (extra caution is needed when manually renaming plugin directories).
+
+The host will create this directory before the plugin is activated. Failure to create (due to read-only config directory or temporary occupation by security software) does not prevent plugin loading; `ENOENT` or `EPERM` errors will only be encountered when the plugin actually writes to the directory.
+
+## Difference from Other Directories
+
+| Path | meaning | Overwrite Installation / Upgrade | Uninstall |
+| --- | --- | --- | --- |
+| `ctx.pluginDir` | Plugin code directory, containing the entry point and `node_modules` | Replace in full and reset content to the new version | Move to `.pluginmgr/trash/` |
+| `ctx.dataDir` | Private data directory for this plugin | Unchanged | Kept by default, with an option to delete it |
+| `ctx.configDir` | OpenDesk configuration root, shared by all apps and plugins | Keep unchanged | Keep unchanged |
+
+Use `ctx.configDir` only when sharing across plugins and always create a subdirectory to avoid naming conflicts; plugin-specific state should be stored in `ctx.dataDir`.
+
+## Example using the SDK
+
+Write the status in JSON format to the data directory using the "write to a temporary file and then rename" method to avoid half-written files:
+
+~~~js
+import fs from 'node:fs';
+import path from 'node:path';
+import { definePlugin } from '@bitclub.ai/opendesk-plugin-sdk';
+
+function readState(ctx) {
+  const file = path.join(ctx.dataDir, 'state.json');
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf-8'));
+  } catch {
+    return { launchCount: 0 };
+  }
+}
+
+function writeState(ctx, state) {
+  const file = path.join(ctx.dataDir, 'state.json');
+  const temporary = `${file}.tmp`;
+  fs.writeFileSync(temporary, JSON.stringify(state, null, 2), 'utf-8');
+  fs.renameSync(temporary, file);
+}
+
+export default definePlugin({
+  id: 'team-helper',
+  capabilities: [],
+  setup(ctx) {
+    const state = readState(ctx);
+    state.launchCount += 1;
+    writeState(ctx, state);
+    console.info('Load count:', state.launchCount, 'data dir:', ctx.dataDir);
+  }
+});
+~~~
+
+## An example that does not rely on SDK
+
+The data directory is still available, just without type checking:
+
+~~~js
+import fs from 'node:fs';
+import path from 'node:path';
+
+export default {
+  id: 'team-helper',
+  capabilities: [],
+  setup(ctx) {
+    const cacheDirectory = path.join(ctx.dataDir, 'cache');
+    fs.mkdirSync(cacheDirectory, { recursive: true });
+    console.info('Cache directory:', cacheDirectory);
+  }
+};
+~~~
+
+## How to handle data during uninstallation
+
+Uninstalling a plugin will default to **only deleting the code directory**, while the data directory will remain unchanged. Therefore, reinstalling the same plugin can directly read the original state. To remove the data as well, use one of the uninstall options below.
+
+| Entry point | Operations | Result |
+| --- | --- | --- |
+| GUI Plugin Center | In the uninstall confirmation dialog, check "Also delete the data directory of this plugin" (default is not checked). | Code directory moves to `.pluginmgr/trash/`, and data directory is directly deleted. |
+| TUI Plugin List / Settings → Plugin Center | Select "Confirm Uninstallation and Delete Data Directory" | Same as the previous one. |
+| CLI | `opendesk plugins uninstall <pluginID> --remove-data` | Same as the previous one. |
+| Agent's `uninstallPlugin` tool | Does not support deleting data | Always retain the data directory |
+
+Deleted data does not go to the recycle bin and cannot be recovered; the code directories can still be found in `.pluginmgr/trash/`. If the deletion of data directories fails (for example, due to database files from a plugin still being occupied by residual processes), it will retry several times before giving up, but a cleanup failure does not change the result of an otherwise successful uninstall.
+
+## Recommendations
+
+- **No Code, Only Data**: Files placed in the data directory will not be executed. However, including entry points or dependencies there can lead to inconsistent behavior after plugin updates.
+- **Self-Managed Subdirectories**: The entire `data/<pluginID>/` directory belongs to the plugin. Subdirectories can be organized by purpose (e.g., `cache/`, `state/`, `accounts/`) for easier cleanup.
+- **Cache Should Be Rebuildable**: When the data directory is removed in its entirety upon user deletion, the plugin must be able to start normally with an empty directory.
+- **Backward Compatibility for Old Hosts**: `ctx.dataDir` is provided from 0.3.10; on earlier versions, this value is `undefined`. When compatibility is needed, check the value first and fallback (e.g., to `ctx.pluginDir` and notify that data might be lost).
+- **Do Not Depend on Directory Names**: Directories are determined by plugin IDs; if a plugin changes its ID, old data will not be automatically migrated.
+
+## Related
+
+- [Overview of Plugin Structure](/en/docs/dev/plugins/) — manifest, entry object, and PluginContext in full
+- [Debugging and Publishing Plugins](/en/docs/dev/plugins/debug-publish/) — Installation Directory, External Plugins, and `opendesk plugins` Validation Command
+
+For examples of how to organize `ctx.dataDir`, see the built-in [Feishu](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/feishu) and [Weixin](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/weixin) plugins. Both store account credentials there.

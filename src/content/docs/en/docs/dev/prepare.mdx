@@ -1,0 +1,471 @@
+---
+navGroup: Architecture and contributing
+sidebar:
+  order: 33
+title: Set up a development environment
+description: "Preparation for the OpenDesk development environment"
+---
+
+This documentation describes the dependencies required for developing OpenDesk. These include the general desktop environment (Node.js/Electron) as well as the build environment for HarmonyOS HAP.
+
+## 1. NVM (Node Version Manager)
+
+We recommend using NVM to install and manage NodeJS and NPM on various platforms.
+
+#### Windows
+
+[nvm-windows](https://github.com/coreybutler/nvm-windows/) provides the latest release version of the installation package. You can download it and install it easily.
+
+#### macOS
+
+For the macOS environment, it is recommended to use [nvm](https://github.com/nvm-sh/nvm). You can install it according to the instructions on the official website, or simply execute the following command:
+
+```shell
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
+```
+
+Or you can use Homebrew:
+
+```shell
+brew install nvm
+```
+
+#### Linux
+
+For Linux environments, it is recommended to use [nvm](https://github.com/nvm-sh/nvm). You can install it following the instructions provided on the official website, or by directly executing the following command:
+
+```shell
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
+```
+
+After the installation is complete, first restart the terminal. Then, run the following commands in the terminal (PowerShell, Bash, Command Prompt, etc.). If the output is normal, it indicates that the installation was successful.
+
+```shell
+$ nvm version
+1.2.2
+```
+
+## 2. Install NodeJS and NPM.
+
+Use NVM to install the latest version of NodeJS. Here, we’re using v25.2.1 as an example. You can use the latest version or any version above 18 that you are comfortable with:
+
+```shell
+$ nvm install v25.2.1
+$ nvm use v25.2.1
+$ node -v
+v25.2.1
+```
+
+### Special Notes for Windows Arm64
+
+> ⚠️ **Attention for Windows Arm64 users**: The NodeJS installed by nvm-windows for Arm64 architecture is designed for x86 architecture. Although it can be run through the translation layer, its performance is relatively poor. Please install the native version for Arm64 architecture according to the steps below.
+
+When installing NodeJS, it is necessary to specify the `arm64` architecture.
+
+```shell
+$ nvm install v25.2.1 arm64
+$ nvm use v25.2.1 arm64
+$ nvm list
+# It should be noted that
+#   * 25.2.1 (Currently using arm64-bit executable)
+#              ~~~~~~~~~~ Note that the system architecture must be arm64.
+```
+
+If the output of `nvm list` shows either “64-bit” or “32-bit”, but not “arm64-bit”, it indicates that the installation was unsuccessful.
+
+## 3. Configure download mirrors in China
+
+If you are in China, you can use mirrors to speed up downloads.
+
+### 3.1 Configure the npm registry mirror
+
+```shell
+$ npm config set registry https://registry.npmmirror.com
+$ npm config get registry
+https://registry.npmmirror.com
+```
+
+### 3.2 Configure the Electron download mirror
+
+Electron downloads its binaries separately during installation, so it needs its own mirror setting.
+
+#### Windows
+
+Add the following to the Windows environment variables:
+
+| Variable names | Value |
+|--------|-----|
+| `ELECTRON_MIRROR` | `https://npmmirror.com/mirrors/electron/` |
+
+PowerShell configuration method:
+
+```powershell
+[Environment]::SetEnvironmentVariable("ELECTRON_MIRROR", "https://npmmirror.com/mirrors/electron/", "User")
+```
+
+CMD setting method:
+
+```batch
+setx ELECTRON_MIRROR "https://npmmirror.com/mirrors/electron/"
+```
+
+After setting this option, you need to reopen the command line window for it to take effect.
+
+#### macOS
+
+Add the following line to `~/.zshrc`:
+
+```shell
+echo 'export ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/' >> ~/.zshrc
+source ~/.zshrc
+```
+
+#### Linux
+
+Add the following line to `~/.bashrc`:
+
+```shell
+echo 'export ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/' >> ~/.bashrc
+source ~/.bashrc
+```
+
+## 4. Install the project’s npm dependencies
+
+Enter the directory of the OpenDesk code repository, and execute the following command:
+
+```shell
+$ npm install --verbose
+```
+
+This command will automatically install all necessary dependencies, including those related to Electron.
+
+## 5. Verify the installation
+
+After the installation is complete, you can try running the Opendesk CLI to check whether the installation was successful.
+
+```shell
+$ npm run cli
+```
+
+If everything is normal, you should be able to see the following interface.
+
+![firsttime](../../../../../assets/images/en/quickstart/firsttime.png)
+
+Next, verify that the desktop version is functioning properly.
+
+```shell
+$ npm run start
+```
+
+If everything is normal, you should be able to see our desktop graphical interface.
+
+![firsttime](../../../../../assets/images/en/quickstart/desktop/model-setup.jpg)
+
+**Now, it’s time to start developing Opendesk!**
+
+Under normal circumstances, Opendesk’s development team will regularly build and promote the installation package to:
+
+- [opendesk-cli](https://www.npmjs.com/package/@bitclub.ai/opendesk-cli)’s CLI version is uploaded to npmjs, allowing for easy one-click installation using npm.
+- [opendesk-desktop](https://opendesk.matrix.openharmony.cn/en/) will continue to release new versions for the desktop interface.
+
+However, if you need to build desktop installation packages that can be installed on various devices locally, you still need to install the necessary dependencies.
+
+## 6. Install dependencies for packaging
+
+### Dependencies required for building the Windows installation package
+
+The installation package for Windows is in `.msi` format and is built using the `maker-wix` plugin of Electron Forge. Please complete sections 1–5 above and ensure that `npm run start` works properly before proceeding with the following steps to set up the packaging environment.
+
+#### Installing Wix3 Toolset
+
+1. Download and install [Wix3 Toolset](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm) (v3.14);
+2. Add the `bin` directory of WiX to the `PATH` environment variable. The default installation path is `C:\Program Files (x86)\WiX Toolset v3.14\bin`. If you have changed the installation path, please configure it according to your actual situation.
+
+After the configuration is completed, reopen the command line window. If the help information can be displayed correctly when you run `candle -?`, it means that the configuration was successful.
+
+> `npm run make` also invokes the `SDK` located in the same directory as WiX, along with the `csc.exe` compiler provided by.NET Framework. This mechanism is typically used to build the installation bootloader. In Windows 10/11, this feature is already available as part of the operating system. If WiX is installed in a non-default path, it can be specified explicitly using environment variables like `WIX_BIN_DIR` and `WIX_SDK_DIR`.
+
+#### Create the installation package
+
+Run the following command in Bash or CMD:
+
+```shell
+npm run package
+npm run make
+```
+
+The prepared installation package will be stored in the `out/make/wix` directory. Specifically:
+
+- `out/make/wix/x64/opendesk.msi` – MSI format installation package;
+- `out/make/wix/x64/OpenDesk-<version number>-Setup.exe` – A bootstrapper for installation based on MSI files.
+
+### Dependencies required for building the MacOS installation package
+
+### Dependencies required for building the HarmonyOS (HAP) installation package
+
+The HarmonyOS-based OpenDesk desktop version, HAP, is built and maintained by the independent project [**OpenDesk-ohos**](https://gitcode.com/openharmony-robot/OpenDesk-ohos). Please complete sections 1–5 above (Node.js and OpenDesk main repository dependencies) before preparing the HarmonyOS build environment and generating packages according to this section.
+
+#### Engineering structures
+
+```text
+OpenDesk-ohos/
+└─ ohos_hap/
+   ├─ electron/                 # Electron Main Module (ArkTS)
+   ├─ web_engine/               # Web Engine and Adaptation Layer (ArkTS)
+   ├─ patches/                  # Regarding patches for applications that rely on embedded app repositories…
+   ├─ build_hap.py              # One-click build script
+   ├─ daily_build_and_upload.py # Nightly build + Upload (SSH / R2 / Both)
+   ├─ r2_upload_file.py         # Independent Cloudflare R2 upload script
+   └─ build-profile.json5       # Engineering Products / Signature Configuration
+```
+
+#### Environmental requirements
+
+| Projects | Requirements |
+|------|------|
+| Operating System | Windows 10/11 or macOS Tahoe and above version. |
+| Python | 3.9+ |
+| DevEco Studio | **≥ 6.1.0 Beta2** (See below) |
+| SDK | Compatible with the project; the current `compatibleSdkVersion` is **6.0.1(21)** (see `ohos_hap/build-profile.json5`). |
+| Git LFS | Download large files such as `.so` or `.zip` files (see below). |
+| Other tools | Available tools include `git`, `npm`, `ohpm`, and `scp` (if SSH is used for uploading); `boto3` (if R2 upload is utilized). |
+
+> `build_hap.py` will automatically parse the Node/Hvigor toolchain provided by DevEco, and inject the necessary environment variables into the sub-processes. In most cases, there is no need to manually set these variables using `setx`.
+
+#### Installing DevEco Studio
+
+Register an account on the [HarmonyOS Developer Website](https://developer.huawei.com/consumer/cn/), and download and install [DevEco Studio](https://developer.huawei.com/consumer/cn/download/). It is recommended to use the minimum version of DevEco Studio 6.1.0 Beta2.
+
+| Projects | Description |
+|------|------|
+| Recommended version | **6.1.0 Beta2** and later versions: The ACL of the automatically signed profile can include `ohos.permission.CUSTOM_SANDBOX`. |
+| Default installation path | Windows：`D:\DevEco Studio`；macOS：`/Applications/DevEco-Studio.app/Contents` |
+| Custom paths | When building the project, pass the argument `--devec-root`, or set the environment variable `DEVECO_STUDIO_HOME`. |
+| SDK Alignment | Please install **API 6.0.1(21)** in DevEco to avoid SDK version mismatch issues with hvigor. |
+
+Please remember the installation path of DevEco during installation. If the path is not the default one, it must be specified using `--devec-root` or `DEVECO_STUDIO_HOME` during subsequent builds.
+
+#### Some restricted permissions are allowed in the SDK.
+
+To use OpenDesk Desktop Edition, you need to request the following [restricted permissions](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/restricted-permissions):
+
+- `ohos.permission.READ_WRITE_USER_FILE` – Tools like Bash and Node.js rely on configuration files located in the home directory. It’s necessary to request permission to read and write to this directory in advance.
+- `ohos.permission.CUSTOM_SANDBOX` – For Node.js, high-performance interfaces such as io_uring should be used. Under the HarmonyOS permission model, a custom sandbox must be enabled to allow relevant system calls to operate.
+
+To enable these permission requests to work properly, you need to manually modify the authorization template file under the SDK. The location of this file is:
+
+```text
+sdk/default/openharmony/toolchains/lib/UnsgnedReleasedProfileTemplate.json
+```
+
+After opening the file, modify the following fields:
+
+```json
+{
+    ...,
+    "bundle-info": {
+        ...,
+        "apl": "system_basic",
+        ...
+    },
+    "acls": {
+        "allowed-acls": [
+            "ohos.permission.READ_WRITE_USER_FILE",
+            "ohos.permission.CUSTOM_SANDBOX"
+        ]
+    },
+    ...
+}
+```
+
+After making the changes, generate the signature again, and then proceed with the construction process.
+
+#### Cloning OpenDesk-ohos using Git LFS
+
+```shell
+git clone https://gitcode.com/openharmony-robot/OpenDesk-ohos.git
+cd OpenDesk-ohos
+```
+
+The repository manages large files such as *.so and *.zip using [Git LFS](https://git-lfs.com/). This is useful for storing native libraries like those located in `ohos_hap/electron/libs/arm64-v8a/`. If after cloning, the `.so` files are only a few KB in size, or if building fails due to inability to find valid native libraries, please proceed with the following steps:
+
+```shell
+git lfs install    # This command is required each time a machine uses LFS for the first time.
+git lfs pull       # Fetch LFS objects from the root directory of the repository
+```
+
+It can also be pulled during cloning: `GIT_LFS_SKIP_SMUDGE=0 git clone <repository_url>`.
+
+#### Scope of application for individual debugging certificate signatures
+
+By default, `ohos_hap/build-profile.json5` uses HarmonyOS automatic debug signing with local `.p12`, `.cer`, and `.p7b` files under `.ohos/config`. The table shows when to use debug signing.
+
+| Applicable | Not applicable |
+|------|--------|
+| Local or team development, integration testing, and self-testing | AppGallery submission or public releases |
+| Installing and running the app on test devices registered in the profile | Long-term distribution to unregistered devices |
+| Rapid iteration of HAPs, verification of permissions and features | Compliant production releases, large-scale distribution by enterprise MDM systems |
+
+Debug certificates and profiles expire. If signing fails, run automatic signing again in DevEco and update the file paths in `build-profile.json5`. Keep signing configurations containing passwords out of public repositories. Use a Huawei release certificate and its corresponding profile for external distribution.
+
+#### Embed the OpenDesk application code
+
+> The HAP repository does not include the full embedded app source. Before building, populate `ohos_hap/web_engine/src/main/resources/resfile/resources/app`, or use `--use-opendesk-root` to copy the app from your local OpenDesk checkout.
+
+**Local debugging (recommended).** Use the OpenDesk checkout you prepared in sections 4–5. The build copies the app into the HAP project and applies patches and pruning to that copy, leaving the source checkout intact.
+
+```shell
+cd ohos_hap
+python build_hap.py --use-opendesk-root /path/to/OpenDesk
+```
+
+**Production/CI:** After cloning the app repository into the embedded directory and syncing it to `origin/main`, the build process is initiated.
+
+```shell
+cd ohos_hap/web_engine/src/main/resources/resfile/resources
+git clone <your-app-repository-url> app
+cd app && git checkout main && git pull
+
+cd ../../../../../../..   # Back to ohos_hap
+python build_hap.py
+```
+
+Default build process: Synchronously integrate the `app` component → Apply patches/*.patch to the application → Perform `npm prune` and Slim configuration → Execute `ohpm install --all` → Finally, use hvigor to perform `assembleHap`.
+
+#### Building HAP
+
+Run the one-click build in the `ohos_hap` directory:
+
+```shell
+cd ohos_hap
+python build_hap.py
+```
+
+**Two-stage build.** Use separate CI jobs, or verify the pruned app once and rebuild the HAP repeatedly.
+
+```shell
+# Stage 1: Sync and patch the app, install its npm dependencies, then prune it. Skip ohpm and Hvigor.
+python build_hap.py --stop-after-slim
+
+# Stage 2: Build the HAP using the prepared app.
+python build_hap.py --skip-resources-sync --skip-app-prepare
+```
+
+**Common Parameters**:
+
+| Parameters | Description |
+|------|------|
+| `--build-mode release` | Release build |
+| `--product default` | Specify the product (must be consistent with `build-profile.json5`). |
+| `--skip-resources-sync` | Skip synchronization for the embedded `app` repository |
+| `--skip-app-prepare` | Skipping the preparation steps related to app dependencies, only building HAP. |
+| `--stop-after-slim` | After completing the preparations for the app, exit the process (see step-by-step instructions for details). |
+| `--use-opendesk-root <path>` | Copy the app from this local OpenDesk checkout into the HAP project. |
+| `--devec-root <path>` | Specify the root directory for DevEco installation. |
+| `--persist-env` | Persistently store environment variables in the user’s environment only when necessary. |
+
+Complete parameters description: `python build_hap.py -h`.
+
+**Constructed products** (Default: product example):
+
+```text
+ohos_hap/electron/build/default/outputs/default/
+```
+
+The file name, which ends with `.hap`, varies depending on the module and signature configuration used.
+
+#### Scheduled build and upload (optional)
+
+For CI or night-time builds, you can use `ohos_hap/daily_build_and_upload.py` to automatically build and upload the artifacts at fixed times.
+
+| Uploading the backend files | Description |
+|----------|------|
+| `ssh` | Upload to the SSH server using `scp` (default mode). |
+| `r2` | Upload to Cloudflare R2 (S3-compatible service) |
+| `both` | For the same task, both SSH and R2 files are uploaded simultaneously. The file names are the same. |
+
+Build and upload via SSH at 02:30 every day:
+
+```shell
+cd ohos_hap
+python daily_build_and_upload.py --time 02:30 --ssh-user <user> --remote-dir /data/hap
+```
+
+The build is created and uploaded to R2 at 02:30 every day.
+
+```shell
+python daily_build_and_upload.py --time 02:30 --upload-backend r2 \
+  --r2-account-id <ACCOUNT_ID> --r2-access-key-id <KEY_ID> \
+  --r2-secret-access-key <SECRET> --r2-bucket <BUCKET> --r2-prefix daily/ohos
+```
+
+SSH + R2 Dual Archiving:
+
+```shell
+python daily_build_and_upload.py --time 02:30 --upload-backend both \
+  --ssh-user <user> --remote-dir /data/hap \
+  --r2-account-id <ACCOUNT_ID> --r2-access-key-id <KEY_ID> \
+  --r2-secret-access-key <SECRET> --r2-bucket <BUCKET> --r2-prefix daily/ohos
+```
+
+Only upload files; skip the build process (execute once).
+
+```shell
+python daily_build_and_upload.py --upload-only --once --ssh-user <user>
+```
+
+Common parameters in `daily_build_and_upload.py`:
+
+| Parameters | Description |
+|------|------|
+| `--time HH:MM` | The time when the event will be triggered every day. Default value: 02:30. |
+| `--upload-backend {ssh\|r2\|both}` | Uploading to the backend. By default, it uses `ssh`. |
+| `--build-script` | Path to the build script. By default, it is `ohos_hap/build_hap.py`. |
+| `--hap-file` | Path to the HAP file to be uploaded |
+| `--upload-only` | Only uploading files; skipping the build process. |
+| `--once` | Execute immediately, without entering the daily cycle. |
+| `--remote-name-prefix` | Prefix for archiving file names. Default value: `ohos_opendesk` |
+| `--ssh-host`, `--ssh-port`, `--ssh-user`, `--remote-dir` | SSH connection to the target directory |
+| `--ssh-key`, `--ssh-strict-host-key-checking`, `--ssh-known-hosts-file` | SSH authentication and host verification |
+| `--r2-account-id`, `--r2-access-key-id`, `--r2-secret-access-key`, `--r2-bucket`, `--r2-prefix` | R2 Credentials and Object Prefixes |
+
+It can also be configured through environment variables (effective when no command-line parameters are provided):
+
+| Variables | Uses |
+|------|------|
+| `HAP_SSH_HOST`, `HAP_SSH_PORT`, `HAP_SSH_USER`, `HAP_REMOTE_DIR` | SSH upload |
+| `HAP_SSH_KEY`, `HAP_SSH_STRICT_HOST_KEY_CHECKING`, `HAP_SSH_KNOWN_HOSTS_FILE` | SSH Authentication |
+| `HAP_UPLOAD_BACKEND`, `HAP_REMOTE_NAME_PREFIX` | Upload backend and archive filename prefix |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PREFIX` | R2: Uploading |
+
+#### Independently upload to R2.
+
+`ohos_hap/r2_upload_file.py` allows for the single upload of compiled HAPs to Cloudflare’s R2 storage system.
+
+```shell
+cd ohos_hap
+python r2_upload_file.py \
+  --hap-file electron/build/default/outputs/default/electron-default-signed.hap \
+  --r2-account-id <ACCOUNT_ID> --r2-access-key-id <KEY_ID> \
+  --r2-secret-access-key <SECRET> --r2-bucket <BUCKET> --r2-prefix daily/ohos \
+  --object-name ohos_opendesk_20260430101500.hap
+```
+
+| Parameters | Description |
+|------|------|
+| `--artifact-file` | Path to the build artifacts to be uploaded (Recommended). |
+| `--hap-file` | Compatible parameters, equivalent to `--artifact-file`. |
+| `--r2-account-id`, `--r2-access-key-id`, `--r2-secret-access-key`, `--r2-bucket` | R2 Required Parameters |
+| `--r2-prefix` | Object prefix (optional) |
+| `--remote-name-prefix` | Used to generate files in the format `<prefix>_<timestamp>.hap` when no object name is specified. |
+| `--object-name` | Directly specify the object name within the bucket. |
+
+#### Points to Consider When Developing for HarmonyOS
+
+- If there are any issues with the native library after cloning or using `git pull`, please attempt to execute `git lfs pull` first.
+- The `build-profile.json5` file contains signed paths and encrypted fields. It should only be maintained in locally controlled environments. Do not submit the passwords used for personal debugging purposes.
+- The debug signature certificate/Profile may become invalid or reset over time. If the signature fails, please re-perform the “automatic signature” process in DevEco and update the `build-profile.json5` file accordingly.
+- By default, the repository does not include the entire business code for `ohos_hap/web_engine/src/main/resources/resfile/resources/app`. This code must be manually added or injected using the `--use-opendesk-root` option. Otherwise, the synchronization/patch process will fail.
+- For production-based builds, it is necessary to have the embedded app repository accessible at `origin/main`. In offline environments, use `--skip-resources-sync`, and make sure that the app content is already prepared locally.
+- Stage 2 (`--skip-resources-sync --skip-app-prepare`) requires a built `dist/` and a pruned `node_modules/` inside the embedded `app/` directory.
+- The first build is relatively slow, as it involves the installation of dependencies using `npm` and `ohpm`. You can use the `--stop-after-slim` option to separate the app preparation step from the HAP compilation step, or to assign this process to a different CI job.

@@ -20,7 +20,16 @@ const platformDownload = z.union([
 export const collections = {
   docs: defineCollection({
     loader: docsLoader(),
-    schema: docsSchema(),
+    schema: docsSchema({
+      extend: z.object({
+        navGroup: z.string().optional(),
+        sourceSections: z.record(z.string(), z.array(z.string()).min(1)).optional(),
+      }),
+    }),
+  }),
+  releaseNotesEn: defineCollection({
+    loader: glob({ pattern: '**/*.md', base: './src/content/release-notes-en' }),
+    schema: z.object({ title: z.string(), summary: z.string().optional() }),
   }),
   releaseNotes: defineCollection({
     loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/release-notes' }),

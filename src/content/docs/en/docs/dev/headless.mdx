@@ -1,0 +1,217 @@
+---
+navGroup: Platform integration
+sidebar:
+  order: 37
+title: Run in headless mode
+description: "To run OpenDesk CLI in a TUI-less environment, suitable for CI/CD, benchmarking, and automation scripts."
+---
+
+In **headless mode**, the OpenDesk CLI runs the command supplied with `-c` and exits when it finishes, without opening the terminal UI. This mode is designed for non-interactive scenarios such as CI/CD pipelines, benchmarks, and automation scripts.
+
+## Basic Usage
+
+```bash
+npm run cli -- --headless -c "your instruction"
+```
+
+Alternatively, use the compiled binary:
+
+```bash
+opendesk --headless -c "Fix the memory leak in this project"
+```
+
+### Required parameters
+
+| parameters | Explanation |
+|------|------|
+| `--headless` | Enable headless mode |
+| `-c, --command <command>` | The command to execute (must be used in conjunction with `--headless`) |
+
+If you omit `-c`, OpenDesk exits with an error.
+
+## Complete command-line parameters
+
+The following parameters can be used in conjunction with headless mode:
+
+| parameters | Explanation | Default value |
+|------|------|--------|
+| `--workspace <path>` | Workspace directory | Current directory (`.`) |
+| `--model <alias>` | Specify model alias | default configuration model |
+| `--mode <mode>` | Agent Mode (standard / plan / solo / unlimited) | default configuration mode |
+| `--allow-everything` | Skip all permission checks (equivalent to `--mode unlimited`) | No |
+| `--export-html <path>` | Export HTML session records after the task is completed | None |
+| `--export-json <path>` | Export JSON session data after the task is completed | None |
+| `--profile <path>` | Generate Performance Analysis JSON File | None |
+| `--dump-log <path>` | Redirect all log outputs to a specified file | None |
+| `--language <lang>` | Interface Language (auto / zh-CN / en-US) | auto |
+| `--config-directory <path>` | Custom configuration directory | Default configuration directory |
+
+## Output format
+
+The output in headless mode is divided into several stages:
+
+1. **Mode Information**: Displays the current Agent mode being used
+2. **User Command**: Echo the command passed with `-c`
+3. **Assistant Response**: Streamed output of the assistant's reasoning, text responses, and tool call cards
+4. **Completion Summary**: Task execution time and Token consumption statistics
+
+```
+[Mode] ⚡ Standard - Balance security and coding capabilities
+[User] Analyze the code structure in this directory
+[Thinking] Let me look at the project layout first...
+[Assistant] This project contains the following modules: ...
+✓ ReadFile (src/index.ts) - Done
+✓ GlobFiles (src/**) - Completed, found 12 files
+
+────────────────────────────────────────────────────────────────────────────────
+Task complete
+  Elapsed time: 15.3s
+  Tokens used: 4520 (prompt: 3200, completion: 1320)
+────────────────────────────────────────────────────────────────────────────────
+```
+
+Output width fixed at 80 columns, using `chalk` for coloring. ANSI color codes can be disabled in unsupported terminals by setting the environment variable `NO_COLOR=1`.
+
+## Permission Handling
+
+In headless mode, the permission system behaves as follows:
+
+- **Automatic Rejection**: All permission requests that require user confirmation (`ask`) will be automatically rejected and log output will occur.
+- **Auto Allow**: Operations such as file read and write within the workspace are normally executed if they match the `allow` rule.
+- **Explicit Skipping**: Use `--allow-everything` to skip all permission checks
+
+```
+[Permission] writeFile requested permission to edit: /Users/liyi/.ssh/config
+[Permission] Automatically denied because headless mode cannot prompt for approval
+```
+
+Therefore, if an Agent needs to access resources outside the workspace (such as sensitive paths or network requests), it is recommended to use the `--allow-everything` parameter:
+
+```bash
+opendesk --headless --allow-everything -c "Install npm dependencies and run the tests"
+```
+
+## Export Conversation
+
+### Export JSON
+
+```bash
+opendesk --headless -c "Fix the bug" --export-json result.json
+```
+
+The exported JSON contains complete task data (message history, tool calls, Token usage, etc.), which can be used for:
+- Subsequent analysis of Agent behavior
+- Integrate into the benchmark suite
+- Session replay or debugging
+
+### Export HTML
+
+```bash
+opendesk --headless -c "Refactor the code" --export-html session.html
+```
+
+Generate human-readable HTML formatted conversation records for easy sharing and archiving.
+
+### Export in multiple formats simultaneously
+
+```bash
+opendesk --headless -c "Analyze the project" \
+  --export-json result.json \
+  --export-html session.html \
+  --profile profile.json
+```
+
+## Performance Analysis
+
+Generate detailed performance analysis data using the `--profile` parameter:
+
+```bash
+opendesk --headless -c "Build the project" --profile profile.json
+```
+
+Output the timing information for each stage, which can be used to identify performance bottlenecks.
+
+## Usage Scenario
+
+### 1. CI/CD Integration
+
+Automatically execute code review, fix, or generation tasks in the CI pipeline:
+
+```yaml
+# GitHub Actions Example
+- name: Auto-fix linting issues
+  run: |
+    opendesk --headless --allow-everything \
+      -c "Run the linter and apply all automatic fixes" \
+      --export-json ci-result.json
+```
+
+### 2. Benchmark
+
+The SWE-bench and Terminal-Bench adapters built into OpenDesk are both configured to use headless mode:
+
+```python
+# SWE-bench adapter example (benchmarks/swe-bench/run.py)
+cmd = [
+    "opendesk",
+    "--headless",
+    "--export-json", str(result_json),
+    "--profile", str(profile_json),
+    "-c", prompt,  # problem_statement + fix command
+]
+```
+
+### 3. Containerized Environment
+
+Run inside a Docker container with `TERM=dumb`:
+
+```bash
+docker run --rm \
+  -v $(pwd):/workspace \
+  -v ~/.opendesk:/root/.opendesk \
+  -w /workspace \
+  opendesk-image \
+  opendesk --headless --allow-everything -c "Run the tests and fix any failures"
+```
+
+> It is recommended to set the environment variables `TERM=dumb` and `NO_COLOR=1` to avoid terminal compatibility issues.
+
+### 4. Security testing
+
+Execute automated security scans in headless mode:
+
+```bash
+opendesk --headless -c "Review this project for security vulnerabilities" \
+  --export-json security-report.json
+```
+
+## **Notes:**
+
+1. **Must have `-c`**: `--headless` cannot be used alone and must be paired with `-c` to provide commands
+2. **Automatic Permission Denial**: No interaction capability means all `ask` permission requests will be denied. If the Agent needs to perform operations that require permission confirmation, use `--allow-everything`.
+3. **No Loop Interaction**: Does not support interactive dialogues with users during task execution. All interactions must be predefined in the `-c` command.
+4. **Single Execution**: The process automatically exits after the task is completed (exit code 0).
+5. **Worker Termination**: Before exiting, it will first terminate the global Worker and wait for all pending states to be flushed to disk.
+6. **Internal Messages Not Output**: Internal-generated user messages such as hook reject will not be printed to stdout.
+
+## Underlying Implementation
+
+Headless mode is implemented by the `HeadlessRunner` class (located in `src/main/tui/headless.ts`), with the core workflow:
+
+```
+CLI starts
+  → Parse the --headless flag
+  → Initialize GlobalState, AgentRegistry, and ApplicationRegistry
+  → Create a HeadlessRunner instance
+  → ApplicationRegistry.onReady → runner.execute(command)
+    → Create TaskState
+    → Inject HeadlessPermissionPromptProvider (automatically denies ask requests)
+    → Submit the user instruction
+    → Stream assistant responses and print them in chunks
+    → On completion, print statistics
+    → Export HTML or JSON if requested
+    → Write the profile if requested
+    → Flush to disk and exit
+```
+
+`HeadlessRunner` uses a batch output strategy: it does not directly output in each chunk callback but tracks the state changes of parts and flushes them all at once when a "block" ends (i.e., when the part type or index changes), to avoid flickering and fragmentation in terminal output.

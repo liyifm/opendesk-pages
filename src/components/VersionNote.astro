@@ -14,10 +14,11 @@ interface Props {
   since: string;
 }
 
+const en = Astro.url.pathname.startsWith('/en/');
 const { since } = Astro.props;
 ---
 
-<span class="version-note"><span class="version-note-dot" aria-hidden="true"></span><slot />从 OpenDesk <strong class="version-note-v">{since}</strong> 版本开始支持</span>
+<span class="version-note"><span class="version-note-dot" aria-hidden="true"></span><slot />{en ? 'Available since OpenDesk' : '从 OpenDesk'} <strong class="version-note-v">{since}</strong>{!en && ' 版本开始支持'}</span>
 
 <style>
   /* 小尺寸圆角芯片：弱化底色与描边，靠信息密度而非块面表达「元信息」属性 */

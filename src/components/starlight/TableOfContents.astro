@@ -14,7 +14,7 @@ const items = toc?.items.filter((item) => item.slug !== '_top') ?? [];
             <circle cx="12" cy="12" r="10"/>
             <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
           </svg>
-          在此页面
+          {Astro.locals.t('tableOfContents.onThisPage')}
         </h2>
         <CollapsibleTocList toc={items} />
       </nav>

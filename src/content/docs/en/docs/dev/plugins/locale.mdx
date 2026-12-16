@@ -1,0 +1,192 @@
+---
+navGroup: Plugin development
+sidebar:
+  order: 57
+title: Provide a language pack
+description: "To add languages or override existing text in OpenDesk interfaces using `resources.locales`, understand the language package priority, fallback chain, and merge rules."
+---
+
+import VersionNote from '../../../../../../components/VersionNote.astro';
+
+<VersionNote since="0.4.2" />
+
+Language packs are the way plugins contribute translations to the OpenDesk interface. Unlike other capabilities, language packs are **pure data**:
+Place several JSON files in the plugin directory and declare `resources.locales` in the manifest without writing any code.
+
+The built-in [language-packs plugin](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/language-packs) consists of a manifest and seven JSON files in `locales/`. It needs no entry script.
+
+## What can language packs do?
+
+- **Add a New Language**: Provide a language that OpenDesk does not yet support. After installation, this language will appear in the language settings.
+- **Complete or Correct Existing Translations**: Only write the keys that need to be covered. Unmentioned keys should fall back to the default chain;
+- **Override Application Domain Text**: Use the `<app_prefix>.<key>` format to override a specific key for a particular application.
+
+Language pack entries take precedence over the built-in dictionaries. Plugins can therefore override or correct strings for `zh-CN` and `en-US` as well.
+Both built-in languages ship complete dictionaries.
+
+## Minimum language pack plugin
+
+Directory structure (with no `.mjs` files):
+
+~~~text
+my-locale/
+├── opendesk.plugin.json
+└── locales/
+    └── nl-NL.json
+~~~
+
+opendesk.plugin.json：
+
+~~~json
+{
+  "schemaVersion": 1,
+  "id": "my-locale",
+  "displayName": {
+    "en": "Dutch Language Pack",
+    "zh": "荷兰语语言包"
+  },
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "capabilities": ["locale"],
+  "resources": {
+    "locales": ["locales"]
+  }
+}
+~~~
+
+A static plugin can omit `entry`. The host loads the declarations in `resources` without executing plugin code.
+
+`locales/nl-NL.json`
+
+~~~json
+{
+  "@priority": "1",
+  "@fallback": "en-US",
+  "app.name": "OpenDesk",
+  "settings.general": "Algemeen",
+  "settings.language": "Taal"
+}
+~~~
+
+After installing and enabling the plugin, "Nederlands" will appear in the language settings. Selecting it will fallback untranslated keys to English.
+
+## Parsing rules for resources.locales
+
+`resources.locales` is an array of paths, where each item can be a directory or a single `.json` file:
+
+| Declaration Form | Behavior |
+| --- | --- |
+| `["locales"]` (directory) | Collect all `*.json` files in this directory, sorted by filename; do not recursively include subdirectories. |
+| `["./locales/ja-JP.json"]` (single file) | Load only this file |
+| `["locales/base", "locales/extra"]` (multiple) | Load in sequence; same-named tags are considered conflicts. |
+
+Constraints and Errors:
+
+- **Language tag comes from the filename**, not from a key within the file. `locales/tr-TR.json` corresponds to `tr-TR`; the filename supplies a BCP 47 language tag. `normalizeLocaleTag` also accepts `tr_TR.json` and normalizes its tag to `tr-TR`.
+- The path must be within the plugin root directory. Absolute or out-of-bound paths will report `plugin.manifest_locale_path_invalid`.
+- A directory with no JSON files reports `plugin.manifest_locale_not_found`;
+- A tag appearing twice within the same plugin (e.g., both in a directory and a single file declaration) results in the error `plugin.manifest_locale_tag_conflict`.
+- OpenDesk skips a language pack file larger than 2 MB and logs a warning. The same plugin’s other language packs can still load.
+- A `manifest` declaration of `resources.locales` but without the `locale` capability will fail directly during validation.
+
+## Language pack file format
+
+Files are flat dictionaries of `string -> string`, not supporting nested objects:
+
+~~~json
+{
+  "@priority": "1",
+  "@fallback": "en-US",
+  "notes.app.name": "Notes",
+  "notes.empty": "No notes yet"
+}
+~~~
+
+`@`-prefixed keys are reserved keys and will not be involved in translation lookup:
+
+| Reserved key | Type | Purpose |
+| --- | --- | --- |
+| `@fallback` | language tag | The fallback language when the language cannot find an entry, defaults to `en-US`. This is only relevant for non-built-in languages. |
+| `@priority` | 0-999 integer | Priority for resolving conflicts when multiple plugins have the same key, default `1`. Can be a numeric or string representation of a number. |
+
+OpenDesk ignores other keys beginning with `@`. A structural error stops loading and identifies the file and key in the error message.
+
+- Top-level must be an object (e.g., not an array) → `locale pack must be a flat object`;
+- A value is not a string → `entry "<key>" must map to a string`;
+- An empty key produces `entry key must not be empty`.
+- `@fallback` is not a valid language tag, `@priority` is not in 0–999 → corresponding error for invalid key;
+- File is not valid JSON → `locale pack is not valid JSON`.
+
+## Prioritization and Merge
+
+A language might be provided by multiple plugins simultaneously (e.g., the base language pack + a supplementary translation from a specific application). The merge rules are deterministic,
+Order of installation or startup is irrelevant:
+
+1. Sort by `@priority` in ascending order, with higher values written later, so **the higher priority wins**.
+2. For equal priorities, compare plugin IDs lexicographically. The later ID wins.
+3. Treat the built-in strings as `priority 0`. Entries from any language pack take precedence over them.
+4. Conflicts with the same key are not errors and are merged as usual. A warning `[locale-packs] Locale pack conflicts` will be logged in the host log.
+   To facilitate debugging during development, identify which plugin covers whom.
+
+Therefore, when releasing a "supplementary translation" type plugin, set its `@priority` higher than that of the base language package (for example, `2`), to ensure
+your translations consistently take precedence regardless of the alphabetical order of plugin IDs.
+
+## Lookup order
+
+The parsing order of a key in a specific language (main side global `t()` and application domain `t()` sharing the same implementation in the rendering process):
+
+~~~text
+1. pack[locale]["<app-prefix>.<key>"]    // Application-specific override
+2. pack[locale][key]                     // Entry supplied by a language pack
+3. builtIn[locale][key]                  // Full zh-CN or en-US dictionary
+4. For other languages: pack[fallback], then builtIn[fallback] (default: en-US)
+5. For en-US: builtIn["zh-CN"][key]
+6. If nothing matches, display the key itself.
+~~~
+
+Two Practical Conclusions:
+
+- When you want to change the text for a specific application, use `<application_prefix>.<key>` (e.g., `notes.app.name`), and do not overwrite the bare key.
+  Using a bare key can affect all applications;
+- Complete the translation for the third-party language by translating only the keys you are concerned about. The rest will automatically fallback without needing to copy the entire dictionary.
+
+The entry supports interpolation in `${name}` format, consistent with the built-in dictionary.
+
+## Use SDK Type (optional)
+
+The language pack itself doesn't require an SDK, but if you generate the language pack or perform validation using TypeScript, you can import the corresponding types from the SDK:
+
+~~~ts
+import type { PluginLocalePackDefinition, PluginStaticResources } from '@bitclub.ai/opendesk-plugin-sdk';
+
+// Runtime representation after loading. Plugins do not need to construct this object.
+const pack: PluginLocalePackDefinition = {
+  tag: 'nl-NL',
+  fallback: 'en-US',
+  priority: 1,
+  entries: { 'settings.general': 'Algemeen' },
+  sourceFile: 'locales/nl-NL.json'
+};
+
+const resources: PluginStaticResources = { locales: [pack] };
+~~~
+
+The runtime API for the language pack is not registered on `ctx` — the language pack only takes effect in static declarations in the manifest.
+
+## Channel and Plugin Specific Copy
+
+A language pack overrides text in the OpenDesk interface. A plugin still supplies its own messages, including those it sends through a channel.
+Use the SDK’s `resolvePluginLocalizedText` with the `ctx.locale` provided in the [channel context](/en/docs/dev/plugins/channels/).
+
+## Debugging tips
+
+- Start with a few keys and check that the language appears in Settings. Add entries incrementally so errors are easier to locate.
+- Look for `Registered locale packs from plugin <id>: <tags>` in the logs. Conflicts produce separate warnings.
+- Changes propagate to open windows without a restart. If the interface has not updated, switch to another language in Settings and then switch back.
+- Each window receives the language pack. Include only the entries you need. A complete dictionary is typically 300–400 KB per language.
+
+## Related
+
+- [Overview of Plugin Structure](/en/docs/dev/plugins/) — manifest fields and `resources` declaration
+- [Through Plugin Management Features and Application Entry](/en/docs/dev/plugins/features/) — Another Capability Added in 0.4.2
+- [Develop a messaging channel](/en/docs/dev/plugins/channels/) for details on `ctx.locale` and localized channel messages.

@@ -1,0 +1,183 @@
+---
+navGroup: User manuals
+sidebar:
+  order: 27
+title: Desktop use cases
+description: "OpenDesk Use Cases"
+---
+
+# Use Cases
+
+Understand what OpenDesk can do for you through real-world scenarios.
+
+---
+
+## Case 1: Data Analysis and Reporting
+
+**Requirement**: Convert sales data CSV into an analytical report with charts.
+
+**You say**:
+```
+Use this sales data to create a report with charts.
+```
+
+**What does it do**:
+
+| Steps | Operations | Result |
+|------|------|------|
+| 1 | Read and analyze `sales_2026.csv` | Data Range: January through May, 3 categories, 15 products, no missing values |
+| 2 | Generate visual charts | Sales Trend Line Chart + Category Share Pie Chart + Product Ranking Bar Chart |
+| 3 | Draft the analysis report | `sales_analysis_report.md` (Summary → Overview → Trends → Discoveries → Recommendations) |
+
+**Key Findings**: Electronics sales grew 35% month over month. Product A accounted for 20% of total sales.
+
+**Next, you can**: Ask for a month-over-month comparison. OpenDesk adds a section to the report and updates the charts.
+
+---
+
+## Case 2: Code Understanding and Refactoring
+
+**Requirement**: Understand an unfamiliar project and refactor its authentication module
+
+**You say**:
+```
+Read this project, explain its architecture, and refactor its authentication module.
+```
+
+**What does it do**:
+
+| Steps | Operations | Result |
+|------|------|------|
+| 1 | Analyze project structure | Node.js Web application using Express + MongoDB + JWT |
+| 2 | Audit Authentication Module | Locate the core files related to authentication |
+| 3 | Diagnose Issues | Found 4 issues: inconsistent error handling, lack of Token refresh, etc. |
+| 4 | Execute refactoring | Add 3 utility files, modify 2 existing files |
+
+**Change Log**:
+
+| file | What was done |
+|------|---------|
+| `src/controllers/authController.js` | Unified error handling logic |
+| `src/middleware/authMiddleware.js` | Optimized the token validation process |
+| `src/utils/refreshToken.js` | **New** — Token Refresh Mechanism |
+| `src/utils/passwordValidator.js` | **New** — Password Strength Validation |
+| `src/utils/authLogger.js` | **New** — Authentication Log Recording |
+
+---
+
+## Case 3: Email Processing and Schedule Management
+
+**Requirement**: Check today's emails, summarize key matters, and schedule appointments.
+
+**You say**:
+```
+Review today’s email, summarize the important items, and schedule the follow-ups.
+```
+
+**What does it do**:
+
+| Steps | Operations | Result |
+|------|------|------|
+| 1 | Check Today's Emails | Received 12 emails, identified 4 as important |
+| 2 | Summarize pending tasks | Confirm review meetings, handle contracts, view Bug reports, reply to team-building notifications |
+| 3 | Create an event | Automatically fill in time and reminders (e.g., 30 minutes before the meeting) |
+| 4 | Draft Response (Optional) | Optional: Automatically draft a reply for your confirmation and sending |
+
+**Scheduled Events**:
+
+| Schedule | time | Reminder |
+|------|------|------|
+| Project Review Meeting | Tomorrow 15:00-16:00 | 30 minutes before the meeting |
+| Contract Handling | Today 14:00-15:00 | - |
+| Bug Report Viewing | Today 16:00-17:00 | - |
+| Team Building Response | Before leaving work today | - |
+
+You can then:「Help Manager Zhang confirm his attendance at the meeting」→ Automatically draft the reply
+
+---
+
+## Case 4: Batch Document Processing
+
+**Requirement**: Batch convert Markdown to Word and unify the formatting.
+
+**You say**:
+```
+Convert every Markdown file in this directory to a consistently formatted Word document.
+```
+
+**What does it do**:
+
+| Steps | Operations | Result |
+|------|------|------|
+| 1 | Search Markdown files | Found 15 `.md` files |
+| 2 | Batch format conversion | Convert all to `.docx`, 100% complete |
+| 3 | Unified Layout Standards | Title 16pt bold / Body 12pt / Code Consolas 10pt |
+
+---
+
+## Case 5: Knowledge Base Q&A
+
+**Requirement**: Retrieve information from the enterprise knowledge base to generate a project introduction document
+
+**You say**:
+```
+Search the knowledge base for Project A and write a project overview.
+```
+
+**What does it do**:
+
+| Steps | Operations | Result |
+|------|------|------|
+| 1 | Knowledge Base Search | Matched 8 relevant documents |
+| 2 | Content Integration | Extract key information on objectives, technology stack, progress, team, etc. |
+| 3 | Generate documentation | Complete Project Overview (Overview → Objectives → Architecture → Progress → Team → Planning) |
+
+**Summary**: Intelligent customer service system built with React + Node.js + MongoDB, 5-person team, 60% complete
+
+---
+
+## Case 6: Browser Data Extraction
+
+**Requirement**: Extract product lists from a website and save them as a table.
+
+**You say**:
+```
+Extract the product listings from this website and save them to a CSV file.
+```
+
+**What does it do**:
+
+| Steps | Operations | Result |
+|------|------|------|
+| 1 | Navigate to the target page | Loaded successfully, found 50 product entries |
+| 2 | Extract Structured Data | Name, Price, Description, Link |
+| 3 | Save as CSV | `products.csv`, 50 full rows of data |
+
+---
+
+## Case Overview
+
+| Use case | Summary | Complexity |
+|------|-----------|--------|
+| Data Analysis and Reporting | Provide sales data → Generate a report with charts | Medium |
+| Code Understanding and Refactoring | Read Code → Improve Architecture and Implementation | High |
+| Email and Schedule | Check messages → Take action | Low |
+| Document batch processing | Format Conversion + Layout Uniform Style | Medium |
+| Knowledge Base Q&A | Search Knowledge Base → Generate Documentation | Medium |
+| Browser Collection | Web data → Structured table | Medium |
+
+---
+
+## Usage Tips
+
+| Skill | Explanation |
+|------|------|
+| **Be Clear on the Objective** | Generating an analysis report with charts is much better than reading files, creating graphs, and writing the report. |
+| **Provide sufficient context** | Upload files, specify directories, and add format requirements—more information leads to more accurate results |
+| **Confirm before executing** | Complex tasks, let it propose a plan first, confirm it before you proceed. |
+| **Follow up** | Ask for another dimension, a table, or a PDF. You can build on the existing result without describing the whole task again. |
+| **Risk Operations are Safeguarded** | Deleting or overwriting will actively prompt you for confirmation and will not be executed silently. |
+
+---
+
+*Next: [Best Practices](/en/docs/manual/desktop/best-practices/) or [FAQ](/en/docs/manual/desktop/faq/)*

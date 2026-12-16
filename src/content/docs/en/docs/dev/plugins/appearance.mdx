@@ -1,0 +1,200 @@
+---
+navGroup: Plugin development
+sidebar:
+  order: 53
+title: Customize the appearance
+description: "The ability to customize the application title, description, and logo in the upper left corner via ctx.appearance is currently being rolled out gradually."
+---
+
+import VersionNote from '../../../../../../components/VersionNote.astro';
+
+The visual customization feature allows plugins to customize the appearance of OpenDesk applications. This feature is being gradually made available. Currently, three APIs are provided: `setAppTitle`, `setAppDescription`, and `setAppLogo`. These APIs are used to modify the brand area in the upper left corner of the GUI (application title, description below the title, and logo).
+
+<VersionNote since="0.3.7" />
+
+Typical applications:
+
+- Brand-specific customization: When distributing materials within the company, replace the application titles, descriptions, and logos with those of the company’s brand.
+- Scenario-based appearance: Different brand logos can be configured for various delivery methods.
+
+## Register for the API
+
+### setAppTitle(title)
+
+~~~js
+// Strings: The same text is displayed in all languages.
+ctx.appearance.setAppTitle('My Custom App');
+
+// Localized mappings: Displays the corresponding translations in the target language.
+ctx.appearance.setAppTitle({ zh: '我的桌面', en: 'MyDesk' });
+~~~
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `title` | `string \| object` | New application title. The string format is common for all languages; the key in object format is based on BCP47 language labels (the main language label is used for matching, e.g., `zh-CN` matches `zh`). The value represents the text in the corresponding language. |
+
+Return to PluginRegistration. After this setting is made, the application title displayed in the upper left corner of the GUI will replace the default “OpenDesk”. Open windows will be updated instantly, without the need for a restart.
+
+### setAppDescription(description)
+
+~~~js
+ctx.appearance.setAppDescription({ zh: '一站式工作台', en: 'All-in-one workbench' });
+~~~
+
+The parameter format and language parsing rules are identical to those used in `setAppTitle`. After this setting is made, the description text displayed below the title in the upper left corner of the GUI will replace the default message (“One-stop Smart Office Space”). This setting also changes automatically according to the selected language.
+
+The matching rules for the localized mapping are consistent with the plugin `displayName`. In this case, entries in the same language as the interface language will be prioritized. If no match is found, the first entry registered during input will be used. After changing the interface language, the title and description will be re-parse according to the new language. There is no need to re-activate the plugin.
+
+### setAppLogo(logoPath)
+
+~~~js
+// Single-image format: All themes use the same logo.
+ctx.appearance.setAppLogo('./assets/logo.png');
+
+// Theme variant formats: Dark/light themes are specified separately. If one is missing, the other will be used by default.
+ctx.appearance.setAppLogo({
+  dark: './assets/logo-dark.png',
+  light: './assets/logo-light.png'
+});
+~~~
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `logoPath` | `string \| object` | Image path relative to the plugin root directory (where the manifest is located). The object format supports two keys: `dark` and `light`. At least one of these keys must be provided. By default, the image from one side will be reused from the other side. |
+
+Constraints on Logo files:
+
+- It must be a relative path. After resolution, it cannot exceed the root directory of the plugin (symbolic links pointing outside the directory will also be rejected).
+- Supported formats: png, jpg, jpeg, svg, webp, gif, ico.
+- Each file should not exceed 2MB in size.
+
+When registering, the host completes path resolution and file verification in one go. It then converts the files into data URLs and passes them to the interface. The rendering process doesn't need to access the plugin directory. Illegal inputs will cause an immediate error during registration, resulting in the failure of plugin activation:
+
+| Error Code | Triggering conditions |
+| --- | --- |
+| `plugin.appearance_logo_path_invalid` | If the path is empty, not a string, or an absolute path (`:absolute`), if it exceeds the plugin root directory (`:outside_root`), if the file does not exist, or if it is not a regular file (`:not_found`), the single-sided path error in the theme variant object will also be thrown. |
+| `plugin.appearance_logo_variants_invalid` | The theme variant object is empty, has a key other than `dark` or `light`, or contains a value that is not a nonempty string. |
+| `plugin.appearance_logo_format_unsupported` | The extension is not listed in the supported list. |
+| `plugin.appearance_logo_too_large` | The file size exceeds 2MB. |
+
+Both `setAppTitle` and `setAppDescription` throw `plugin.appearance_title_invalid` for empty text or an invalid mapping value. Text longer than 64 characters raises `plugin.appearance_title_too_long`.
+
+## Effective Rules
+
+- The value set after the same field takes effect: When multiple plugins modify the title, the value of the plugin that is activated later will prevail. Strings and objects can be overwritten with each other; the entire value is replaced accordingly.
+- Releasing the registration or disabling, uninstalling, or reloading the plugin restores the default appearance. Releasing an earlier registration leaves a later override in effect.
+- The title and description are parsed according to the interface language and updated immediately when the language is changed. The logo theme variants are selected based on the current theme; changing the theme will consequently update the logo as well.
+- A single logo stays the same in light and dark themes. If only one theme variant is provided, both themes use it. With no custom logo, OpenDesk uses the default logo for the current theme.
+- The title, description, and logo are independent elements that can be set independently.
+
+## Complete example
+
+The `appearance-demo` plugin sets a localized title (**MyDesk** in English), a custom description, and the gradient star logo shown below. Disable the plugin in Plugin Center to restore the defaults. Enable it again to restore the custom branding.
+
+OpenDesk currently ships no built-in plugin that uses the appearance capability. The [appearance tests](https://gitcode.com/openharmony-robot/OpenDesk/blob/main/src/tests/ut/pluginmgr/appearance.test.ts) show how the host handles undeclared or unauthorized access.
+
+Directory structure:
+
+~~~text
+appearance-demo/
+├── opendesk.plugin.json
+├── index.mjs
+└── assets/
+    └── logo.svg
+~~~
+
+opendesk.plugin.json：
+
+~~~json
+{
+  "schemaVersion": 1,
+  "id": "appearance-demo",
+  "displayName": {
+    "en": "Appearance Demo",
+    "zh": "外观定制演示"
+  },
+  "description": {
+    "en": "Demonstrates the appearance capability: customizes the app title, description, and top-left logo",
+    "zh": "演示 appearance 能力：自定义应用标题、描述与左上角 Logo"
+  },
+  "version": "0.1.0",
+  "entry": "./index.mjs",
+  "apiVersion": 1,
+  "capabilities": ["appearance"]
+}
+~~~
+
+index.mjs：
+
+~~~js
+// Static metadata such as the display name is declared in the opendesk-plugin.json file. Only the fields required during runtime are retained in the entry file.
+// The title and description support localized mapping. When the interface switches to a different language, the changes take effect immediately in the new language.
+// It also accepts a single string format (such as 'MyDesk'), or can override the default values through the appTitle/appDescription configured by the plugin.
+const DEFAULT_APP_TITLE = { zh: '我的桌面', en: 'MyDesk' };
+const DEFAULT_APP_DESCRIPTION = { zh: '外观定制演示插件驱动的工作台', en: 'Workbench powered by the appearance demo' };
+const DEFAULT_LOGO_PATH = './assets/logo.svg';
+
+function readTextOption(options, key, fallback) {
+  const value = options ? options[key] : undefined;
+  return typeof value === 'string' && value.trim() ? value.trim() : fallback;
+}
+
+export default {
+  id: 'appearance-demo',
+  setup(ctx) {
+    const appTitle = readTextOption(ctx.options, 'appTitle', DEFAULT_APP_TITLE);
+    const appDescription = readTextOption(ctx.options, 'appDescription', DEFAULT_APP_DESCRIPTION);
+    const logoPath = readTextOption(ctx.options, 'logoPath', DEFAULT_LOGO_PATH);
+
+    // The Logo is the path relative to the plugin root directory. The host reads and converts it into a data URL that can be directly used in the interface during registration.
+    // The setAppLogo function also supports theme-specific variant definitions, such as { dark: './logo-dark.svg', light: './logo-light.svg' }.
+    // The PluginRegistrations returned by each call are released by the host when the plugin is disabled or reloaded, causing the interface to revert to the default state.
+    ctx.appearance.setAppTitle(appTitle);
+    ctx.appearance.setAppDescription(appDescription);
+    ctx.appearance.setAppLogo(logoPath);
+  }
+};
+~~~
+
+assets/logo.svg — Custom logo material. White stars appear on a rounded-gradient background:
+
+![Customized Logo for the plugin used in the appearance customization demo: Gradient rounded squares with white stars](../../../../../../assets/images/dev/plugins/appearance-demo/logo.svg)
+
+~~~svg
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#34d399"/>
+      <stop offset="1" stop-color="#0ea5e9"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)"/>
+  <path d="M32 13l5.2 13.8L51 32l-13.8 5.2L32 51l-5.2-13.8L13 32l13.8-5.2z" fill="#ffffff"/>
+  <circle cx="46" cy="18" r="3.5" fill="#ffffff" opacity="0.9"/>
+</svg>
+~~~
+
+Notes:
+
+- The metadata of example plugins only allows declarations in `opendesk.plugin.json`. Do not redeclare fields such as `capabilities` at the entry point; otherwise, it will conflict with the manifest during activation.
+- Without relying on the SDK version, we can simply remove the `definePlugin` function and directly export objects as default. The process for registering APIs remains identical.
+- If you want to switch to using PNG logo materials, simply place the files in the plugin directory and change the `setAppLogo` parameter to a relative path. For format details, please refer to the above description.
+
+## Verification steps
+
+1. Place the plugin in `plugins/` or install it through Plugin Center. Start OpenDesk using `npm start` in development or launch the installed app. In the English interface, look for **MyDesk**, the custom description, and the gradient star logo in the upper-left corner.
+2. Open the plugin center and find the "Appearance Customization Demo" plugin. In the details, you can see the `appearance` capability.
+3. Disabling the plugin: The title, description, and logo will immediately revert to the default OpenDesk appearance, without the need for a restart.
+4. Re-enable: The custom appearance will be applied again.
+5. Switch the interface language (or switch the lighting theme in settings and use the theme variant logo): The brand area will follow instantly, without the need to re-activate the plugin.
+
+## Capability declaration and authorization
+
+The `capabilities` in the manifest or entry object must include `appearance`. Otherwise, calling the API under `ctx.appearance` will throw an error with the message `plugin.capability_not_declared:appearance`, causing the plugin to fail to be activated. If the user has not granted this capability in the plugin center, the plugin will remain disabled.
+
+## Current boundary
+
+- Currently, this appearance only affects the brand section in the sidebar at the upper left corner of the GUI. It does not affect the window title, tray, taskbar icons, or installation package information.
+- CLI/TUI is not affected by this feature;
+- The brand section is displayed in a single line format. Long titles or descriptions will be truncated with ellipsis symbols, ensuring that the buttons for switching between themes and folding content remain visible on the right side.
+- More custom settings for the appearance (such as theme color, startup screen, etc.) will be introduced over time. The APIs will continue to be accessible under the `ctx.appearance` namespace.

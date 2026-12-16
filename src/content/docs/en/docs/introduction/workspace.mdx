@@ -1,0 +1,86 @@
+---
+navGroup: Getting to know OpenDesk
+sidebar:
+  order: 7
+title: Use and switch workspaces
+description: ""
+---
+
+A workspace is the directory scope where OpenDesk performs its tasks. OpenDesk reads, creates, and modifies files only within the workspace, ensuring it does not accidentally affect other directories. Whether using the desktop app or the CLI, correctly setting up the workspace is the first step in using OpenDesk.
+
+## Use workspaces on the desktop app
+
+### When creating a task, select the workspace.
+
+When starting a task in Desktop, click the workspace path above the message box to set the workspace.
+
+![Select Workspace](../../../../../assets/images/en/introduction/workspace/select.png)
+
+Choose a directory in the system folder picker. OpenDesk remembers the 20 most recent workspaces so you can switch between them.
+
+### View and Modify the Current Workspace
+
+During task execution, you can always check the current directory by clicking the "Current Workspace" button above the input box, and you can also click it to modify the workspace.
+
+### Set default workspace
+
+To use the same directory for each new task, set `default_workspace` in `~/.opendesk/setting.json`. For example:
+
+```json
+{
+  "default_workspace": "/path/to/your/default/project"
+}
+```
+
+In this way, each time you click on "New Task," the system will automatically fill in this directory as the workspace.
+
+## Use workspace in the CLI
+
+### Specify workspace at startup
+
+CLI supports directly specifying the workspace via command-line parameters in three ways:
+
+**Method 1: Positional Parameters (Most Common)**
+
+```bash
+opendesk /path/to/your/project
+```
+
+**Method 2: Using the --workspace Option**
+
+```bash
+opendesk --workspace /path/to/your/project
+```
+
+**Method 3: No Parameters (Default to Current Directory)**
+
+```bash
+cd /path/to/your/project
+opendesk
+```
+
+The workspace will be automatically set to the current directory.
+
+### Specify workspace in Server mode
+
+If you start OpenDesk in Server mode, you can specify the working directory via an HTTP request:
+
+```bash
+# through query parameters
+curl 'http://127.0.0.1:4096/path?directory=/repo/demo'
+
+# through request headers
+curl -H 'x-opencode-directory: /repo/demo' http://127.0.0.1:4096/path
+```
+
+### Set the default workspace through the configuration file
+
+The CLI uses the same global default as the desktop app. Set `default_workspace` in `~/.opendesk/setting.json`.
+
+## Workspace and File References
+
+In the workspace, you can quickly reference files and other context information by using the `@` symbol. After typing `@` in the input box, a list of files within the current workspace will pop up for you to select.
+
+:::tip[Workspace Boundaries]
+All file operations in OpenDesk are strictly confined to the workspace directory. Even if you mention file paths outside the workspace in a conversation, OpenDesk will refuse access. This is to ensure the security of your file system.
+:::

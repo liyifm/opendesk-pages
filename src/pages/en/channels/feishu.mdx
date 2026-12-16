@@ -1,0 +1,72 @@
+---
+layout: ../../../layouts/SiteLayout.astro
+title: Connect OpenDesk to Feishu
+description: Create or connect a Feishu bot and pair it with OpenDesk.
+---
+
+<article class="content-page channel-page">
+
+# Connect OpenDesk to Feishu
+
+Scan a QR code to create a Feishu bot and connect it to OpenDesk. You can then send tasks directly from Feishu.
+
+## 1. Update OpenDesk
+
+Run `opendesk` in a terminal, enter `/upgrade`, and select the latest nightly build.
+
+![](../../../assets/images/en/common/upgrade_nightly.jpg)
+
+## 2. Create and connect a bot
+
+Ask OpenDesk to connect to Feishu.
+
+The video shows OpenDesk loading its built-in skills, installing the Feishu plugin, and displaying the authorization QR code issued by Feishu.
+
+<div class="media-frame">
+  <iframe
+    src="https://customer-7wpzwu0ylfwcn3bl.cloudflarestream.com/471941b3a624686f15868071be11cdb7/iframe?poster=https%3A%2F%2Fcustomer-7wpzwu0ylfwcn3bl.cloudflarestream.com%2F471941b3a624686f15868071be11cdb7%2Fthumbnails%2Fthumbnail.jpg%3Ftime%3D%26height%3D600"
+    loading="lazy"
+    allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
+    allowFullScreen
+  ></iframe>
+</div>
+
+Open Feishu on your phone and scan the code.
+
+<figure class="narrow-figure">
+  ![Feishu bot creation form with OpenDesk Assistant in the Name field](../../../assets/images/en/channels/feishu/create-bot.png)
+  <figcaption>After scanning the code, name your bot and tap <strong>Create</strong>. This illustration translates the Feishu screen into English.</figcaption>
+</figure>
+
+OpenDesk completes the setup automatically. Quit and restart it to connect. After about two to three seconds, a confirmation appears in the upper left and a Feishu icon appears in the status bar.
+
+![Successful Feishu connection](../../../assets/images/en/channels/feishu/ready-illustration.png)
+
+*Illustration of the Feishu connection indicator in OpenDesk.*
+
+## 3. Connect an existing bot
+
+If you already have a bot, open the [Feishu developer console](https://open.feishu.cn/app), select the bot, and copy its App ID and App Secret.
+
+![Selecting an existing bot](../../../assets/images/en/channels/feishu/existing-bot-illustration.png)
+
+*Illustration of the credentials to look for in the Feishu developer console.*
+
+Ask OpenDesk to connect to that bot using its credentials.
+
+![Configuring the existing bot](../../../assets/images/en/channels/feishu/config-existing-bot-illustration.png)
+
+*Example conversation for connecting an existing Feishu bot.*
+
+## 4. Approve pairing
+
+Each device must be paired the first time it sends a message to OpenDesk.
+
+<figure class="narrow-figure">
+  ![Pairing request in Feishu](../../../assets/images/en/channels/feishu/pairing-illustration.png)
+  <figcaption>Illustration of a Feishu pairing request. Approve the request in OpenDesk to link the device.</figcaption>
+</figure>
+
+Ask OpenDesk to approve the pairing request. You can now assign tasks from Feishu.
+
+</article>

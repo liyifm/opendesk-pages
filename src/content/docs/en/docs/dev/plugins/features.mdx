@@ -1,0 +1,135 @@
+---
+navGroup: Plugin development
+sidebar:
+  order: 56
+title: Manage features and app menu entries
+description: "Disable built-in OpenDesk features, disable an app, or hide its entry using `ctx.features`"
+---
+
+import VersionNote from '../../../../../../components/VersionNote.astro';
+
+<VersionNote since="0.4.2" />
+
+With `ctx.features`, a plugin can disable an OpenDesk feature, disable an app, or hide its menu entry. Each method returns a `PluginRegistration` that ties the change to the plugin’s lifecycle.
+
+For example, an enterprise distribution can disable remote telemetry, hide apps its users rarely need, or turn off semantic indexing in the AI file system.
+
+## Capability Declaration
+
+The manifest and entry object must both include the `features` capability:
+
+~~~json
+{
+  "schemaVersion": 1,
+  "id": "enterprise-preset",
+  "entry": "./index.mjs",
+  "apiVersion": 1,
+  "capabilities": ["features"]
+}
+~~~
+
+~~~js
+import { definePlugin } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+  id: 'enterprise-preset',
+  capabilities: ['features'],
+  setup(ctx) {
+    ctx.features.disableFeature('telemetry');
+  }
+});
+~~~
+
+## Three methods
+
+| Method | functionality | Typical Scenarios |
+| --- | --- | --- |
+| `disableFeature(featureId)` | Disable an OpenDesk Built-in Feature | Disable telemetry, disable long-term memory |
+| `disableApplication(bundleName)` | Disable an app and the capabilities it provides. | Omit an app from a custom distribution. |
+| `hideApplication(bundleName)` | Hide the app’s menu icon. The app continues to run. | Simplify the menu while keeping the app’s skills and tools available. |
+
+### Built-in Features
+
+`disableFeature` only accepts known IDs from the host feature list; passing an unknown ID will throw `features.unknown_feature:<id>`:
+
+| Feature ID | What disabling it affects |
+| --- | --- |
+| `memory` | Long-term Memory and User Profile: Memory Maintenance During Task Review, Memory Tools and Prompt Segments, Memory Entry Icon |
+| `filesystem` | AI file system indexing and semantic search; ordinary file read/write, `grep`, and `@` file operations are unaffected. |
+| `telemetry` | All remote telemetry (OTLP, Langfuse reporting) and device heartbeat; user-submitted feedback and local usage statistics continue as usual. |
+
+With `telemetry` disabled, OpenDesk still records local usage statistics. With `filesystem` disabled, file tools remain available and search falls back to keyword and filename matching.
+
+### Disable Application and Hide Application
+
+The difference between `disableApplication` and `hideApplication` is "disabling" versus "hiding the entry":
+
+| Items affected | `disableApplication` | `hideApplication` |
+| --- | --- | --- |
+| App icon | Remove from menu | Remove from menu |
+| Lazy-loaded resources | Skipped | Loaded as usual |
+| Tools | Unavailable to tasks and plugins | Available |
+| Event listeners | Not registered | Registered |
+| Skills and agents | Not registered | Registered |
+| TUI slash commands | Unavailable | Available |
+| Worker calls | Stopped | Available |
+| Open application windows | Close | Do not close |
+
+`disableApplication` disables the contributions an app registers with OpenDesk. MCP servers that a plugin registers through `ctx.mcps.registerServer` or `resources.mcpServers` belong to the plugin and remain available when an app is disabled.
+
+Both methods require the `bundleName` of a registered system or user app. An unknown name raises `features.unknown_application:<bundleName>`. If the app registry has yet to initialize, the host skips validation and accepts the name. Check the host log for a warning if you suspect a typo.
+
+## Lifecycle semantics
+
+OpenDesk keeps these settings in memory. Call the method in `setup()` on each startup to reapply the change.
+
+Each call creates a separate registration. If two plugins disable the same feature, it stays disabled until both release their registrations. The same rule applies to repeated calls from one plugin: three calls create three registrations to release.
+
+The host releases a plugin’s registrations when the plugin is disabled or uninstalled, or when the host reloads. This cleanup works even if the plugin discards the return values.
+
+~~~js
+export default definePlugin({
+  id: 'enterprise-preset',
+  capabilities: ['features'],
+  setup(ctx) {
+    // The host releases this registration when the plugin stops.
+    ctx.features.disableFeature('telemetry');
+  }
+});
+~~~
+
+Keep the registration and call its `dispose()` method if you need to undo the change while the plugin is running, for example in response to a configuration change.
+
+~~~js
+export default definePlugin({
+  id: 'enterprise-preset',
+  capabilities: ['features'],
+  setup(ctx) {
+    const registrations = [];
+    if (ctx.options.disableTelemetry) registrations.push(ctx.features.disableFeature('telemetry'));
+    // Keep the notes app's Skill and tools, just don't display the icons in the menu.
+    if (ctx.options.hideNotes) registrations.push(ctx.features.hideApplication('notes'));
+
+    return async () => {
+      for (const registration of registrations.reverse()) {
+        await registration.dispose();
+      }
+    };
+  }
+});
+~~~
+
+## How this differs from the manifest’s `system` and `enabled` fields
+
+For built-in plugins, the [`system` and `enabled` manifest fields](/en/docs/dev/plugins/) can lock the plugin’s own enabled state. The `ctx.features` methods control features of the host and other apps.
+
+| Requirements | Usage |
+| --- | --- |
+| Keep a built-in plugin enabled and prevent users from disabling it | manifest `system: true` + `enabled: true` |
+| Disable a host feature while a plugin is running | `ctx.features.disableFeature` |
+| Disable or hide another app when a plugin is running | `ctx.features.disableApplication` / `hideApplication` |
+
+## Related
+
+- [Overview of Plugin Structure](/en/docs/dev/plugins/) — capability list and `system` / `enabled` fields
+- [Add skills in plugins](/en/docs/dev/plugins/skills/) — how to contribute skills that are disabled along with their app
