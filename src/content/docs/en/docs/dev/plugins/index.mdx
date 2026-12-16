@@ -1,0 +1,564 @@
+---
+navGroup: Plugin development
+sidebar:
+  order: 44
+title: Plugin structure
+description: "Understand the protocol, entry points, Manifest, PluginContext, lifecycle, and basic capability combinations of OpenDesk plugins."
+---
+
+OpenDesk plugins run within the OpenDesk main process as trusted Node.js modules, managed by the `pluginmgr` application for discovery, installation, start/stop, validation, and loading. Plugins can add Tool, Hook, Skill, MCP Server, Command, application event listeners, sub-agents, and browser page notifications, or combine these capabilities in a single plugin.
+
+This document corresponds to plugin API v1. Plugins run in the host process and inherit the same native permissions as OpenDesk. Only install plugins from trusted sources, and clearly specify file, network, process, and credential access behaviors before release. Capability declarations, authorization, and integrity checks constrain the loading of plugin capabilities, but are not operating system-level sandboxes. It is still recommended to review the source before installing third-party plugins.
+
+## SDK vs. SDK-less Development
+
+OpenDesk supports two entry writing methods:
+
+| Method | Scenarios for Application | Runtime Requirements |
+| --- | --- | --- |
+| With the SDK | TypeScript development is recommended for type checking and when auxiliary functions from Tool parameters are needed. | Install `@bitclub.ai/opendesk-plugin-sdk`; include it in `dependencies` if not bundled into the production build. |
+| Does not depend on SDK | Simple JavaScript plugins and SDKs are temporarily unavailable for download, or you prefer to reduce dependencies. | Default export a conforming plain object; Tool still must separately depend on Zod 4. |
+
+The SDK’s `definePlugin` helper adds type checking and returns the original object. Plugin execution does not require the entry point to be created by `definePlugin`. In the absence of an SDK version, the same context API is called, resulting in consistent behavior as with the SDK version, just without compile-time type checking and helper functions.
+
+Do not import types or implementations from the `src` directory of the OpenDesk repository. Public types should be imported uniformly from `@bitclub.ai/opendesk-plugin-sdk`; plugins without an SDK should use the stable object protocol described in this article.
+
+## Minimum plugin
+
+### Directory Structure
+
+~~~text
+hello-plugin/
+├── opendesk.plugin.json
+├── package.json
+└── index.mjs
+~~~
+
+This directory is the **code directory** for the plugin: an installation overwrite will replace everything, and uninstallation will remove it. Do not write plugin runtime-generated states, caches, and account files here; instead, write them to the [plugin private data directory](/en/docs/dev/plugins/data/) (`ctx.dataDir`).
+
+OpenDesk directly executes the JavaScript entry point without compiling TypeScript for plugins. TypeScript projects must be built first, and the JavaScript outputs along with runtime dependencies should be included in the package.
+
+### opendesk.plugin.json
+
+~~~json
+{
+  "schemaVersion": 1,
+  "id": "hello-plugin",
+  "displayName": "Hello Plugin",
+  "entry": "./index.mjs",
+  "apiVersion": 1,
+  "capabilities": []
+}
+~~~
+
+### With the SDK
+
+package.json：
+
+~~~json
+{
+  "name": "hello-plugin",
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": {
+    "@bitclub.ai/opendesk-plugin-sdk": "latest"
+  }
+}
+~~~
+
+index.mjs：
+
+~~~js
+import { definePlugin } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+  id: 'hello-plugin',
+  displayName: 'Hello Plugin',
+  version: '0.1.0',
+  capabilities: [],
+  setup(ctx) {
+    console.info('Loaded plugin from', ctx.pluginDir);
+  }
+});
+~~~
+
+### Does not depend on SDK
+
+package.json：
+
+~~~json
+{
+  "name": "hello-plugin",
+  "version": "0.1.0",
+  "type": "module"
+}
+~~~
+
+index.mjs：
+
+~~~js
+export default {
+  id: 'hello-plugin',
+  displayName: 'Hello Plugin',
+  version: '0.1.0',
+  capabilities: [],
+  setup(ctx) {
+    console.info('Loaded plugin from', ctx.pluginDir);
+  }
+};
+~~~
+
+The `id` for both entry points must match the one in the manifest. It is recommended to always explicitly declare `capabilities`; omitting it will request all plugin capabilities supported by the host, which is usually not the expected result.
+
+## Manifest Reference
+
+In a plugin directory, OpenDesk first reads `opendesk.plugin.json`. npm packages can also write the same information in the `opendesk` field of `package.json`.
+
+### Top-level fields
+
+| field | Type | Required | Explanation |
+| --- | --- | --- | --- |
+| `schemaVersion` | 1 | Yes | Manifest structure version, which can currently only be 1. |
+| `id` | `string` | Yes | Plugin unique identifier; must start with a letter and can only contain letters, numbers, dots, underscores, and hyphens |
+| `displayName` | `string \| object` | No | Display name for users; supports object form localized by language, as detailed below |
+| `description` | `string \| object` | No | Plugin description, displayed in the plugin center and market; supports localized objects, similar to `displayName`. |
+| `entry` | `string` | No | JavaScript entry relative to the plugin root directory; must not exceed the plugin directory. Static plugins (e.g., language packs) can omit this field, in which case the host does not execute any plugin code (since 0.4.2). |
+| `apiVersion` | 1 | Yes | Plugin API version is currently restricted to 1. |
+| `version` | `string` | No | Plugin version; npm packages typically use the `version` field from `package.json` |
+| `capabilities` | `string[]` | Yes | List of capabilities for plugin application, see table below |
+| `platforms` | `string[]` | No | Restrict the target platform where the plugin can run, with values being one of `win32`, `darwin`, `linux`, `android`, or `openharmony`. If not specified, the plugin loads on any platform. |
+| `minOpenDeskVersion` | `string` | No | Minimum runnable OpenDesk semantic version |
+| `maxOpenDeskVersion` | `string` | No | The highest runnable OpenDesk semantic version |
+| `system` | `boolean` | No | Built-in plugins only enabled: The plugin's on/off state is fixed by the manifest; the plugin center and CLI are not allowed to modify its switch; declarations for later-installed plugins will be ignored. |
+| `enabled` | `boolean` | No | Only applies with `system: true`. Use `true` (the default) to keep the plugin enabled or `false` to keep it disabled. |
+| `category` | `string[]` | No | Plugin Category Label (since 0.3.10); displayed in the plugin market based on its categorization, for display purposes only |
+| `author` | `object` | No | Author Information (since 0.3.10): `{ name, institution?, homepage? }`, for display only |
+| `homepage` | `string` | No | The site address of the plugin itself (since 0.3.10), accepts only http(s); used for display purposes only. |
+| `iconUrl` | `string` | No | Plugin Icon (since 0.3.10): HTTP(S) image link or relative path within the package; falls back to rendering the first letter of the plugin name if not declared. |
+| `resources` | `object` | No | Static Skills, MCP Server, and sub Agents that can be declared without running `setup` |
+
+### Display Metadata (since 0.3.10)
+
+The `category` / `author` / `homepage` / `iconUrl` fields are only used for display in the plugin center and plugin market and do not participate in loading, permission, or installation validation:
+
+- `category` is a string array; it will only be categorized under a category if the value matches one declared in the market's `categories`. If not declared or does not match any category, it will only appear in the "All Plugins" workspace.
+- `author.name` is required, `author.institution` is optional, and both support strings or localized objects like `displayName`; `author.homepage` is the author or institution's homepage and only accepts HTTP(s) addresses.
+- `homepage` is the site address for the plugin itself (distinct from `author.homepage`), and similarly only accepts http(s). The plugin details will render both as clickable links, opening in the system browser.
+- `iconUrl` accepts HTTP(s) image links or relative paths within the package (relative to the plugin root directory, e.g., `./assets/icon.png`), supporting formats like png, jpg, jpeg, gif, webp, svg, and bmp. If the file exceeds 1MB or cannot be read, it will be treated as not declared and fallback to the first-letter icon. Absolute paths or paths outside the plugin directory will cause manifest validation to fail (`plugin.manifest_invalid_icon_url`).
+
+Field type mismatch leads to manifest validation failure: `plugin.manifest_invalid_category` / `plugin.manifest_invalid_author` / `plugin.manifest_invalid_homepage`.
+
+### system and enabled (only for built-in plugins)
+
+Built-in plugins released with the product can fix their enabled/disabled states using these two boolean fields (with `opencodego` currently always fixed as enabled):
+
+~~~json
+{
+  "schemaVersion": 1,
+  "id": "example-builtin",
+  "entry": "./index.mjs",
+  "apiVersion": 1,
+  "capabilities": ["hook"],
+  "system": true,
+  "enabled": true
+}
+~~~
+
+- `system: true`: The switch for this plugin is fixed. The Plugin Center (GUI/TUI) and `opendesk plugins list` will indicate system plugins (GUI switch disabled, TUI no switch entry), and both `opendesk plugins enable/disable` and the Agent's `setPluginEnabled` tool will be rejected.
+- `enabled`: The actual state when fixed to `system`. `true` (or default) means always enabled; `false` means always disabled. Fixed-disabled plugins will not enter runtime but will still appear in the plugin list with the reason noted.
+
+These two fields **only take effect for built-in plugins**. Even if plugins installed via the plugin center, `opendesk plugins install`, manually placed in the `plugins/` directory, `externalPaths`, or runtime plugin directories are marked with `system` / `enabled`, the host will only log a warning during loading and ignore them. The switches are still controlled by the user. The field type must be a boolean; otherwise, manifest validation fails (`plugin.manifest_invalid_system` / `plugin.manifest_invalid_enabled`).
+
+### displayName Localization
+
+`displayName` supports two forms: `opendesk.plugin.json` and `package.json#opendesk`, and is applicable to plugin entry objects as well.
+
+- Simple String: Displays the same name in all languages;
+- Localized Object: Declare names by language, with BCP 47 language tags (e.g., `en`, `zh`, `zh-CN`) as keys and the display name in that language as the value.
+
+~~~json
+{
+  "schemaVersion": 1,
+  "id": "locale-demo",
+  "displayName": {
+    "en": "Locale Demo",
+    "zh": "本地化示例插件"
+  },
+  "entry": "./index.mjs",
+  "apiVersion": 1,
+  "capabilities": []
+}
+~~~
+
+Parsing Rule:
+
+- Match only by language main tag: When requesting `zh-CN`, both `zh-CN` and `zh-TW` keys are considered Chinese entries;
+- When the OpenDesk interface language is Chinese, prioritize the Chinese entries; when it is English, prioritize the English entries.
+- Fallback to the first declared translation in the object when no matching language entry is found;
+- Each value in the object must be a non-empty string; empty objects or those with only null or undefined values will cause the manifest validation to fail.
+
+The plugin center will display the plugin name based on the current interface language and update in real-time when the application switches languages; the Agent's plugin management tool output and CLI's `plugins status --json` will parse this field as a string in the current language. When `displayName` is not declared, fallback to the plugin `id` everywhere.
+
+### capabilities
+
+| Value | Corresponding API |
+| --- | --- |
+| hook | `ctx.hooks.on` |
+| tool | `ctx.tools.register` |
+| skill | `ctx.skills.register` or `resources.skills` |
+| mcp | `ctx.mcps.registerServer` or `resources.mcpServers` |
+| command | `ctx.commands.register` |
+| event | `ctx.events.onApplication` |
+| agent | `ctx.agents.register`, `ctx.agents.registerDirectory` or `resources.agents` |
+| browser | `ctx.browser.hint.register` |
+| channel | `ctx.channels.register` |
+| account | `ctx.accounts.registerBackend` and the other methods under `ctx.accounts` |
+| appearance | `ctx.appearance.setAppTitle`, `ctx.appearance.setAppDescription`, `ctx.appearance.setAppLogo` (since 0.3.7) |
+| features | `ctx.features.disableFeature`, `ctx.features.disableApplication`, `ctx.features.hideApplication` (since 0.4.2) |
+| locale | manifest's `resources.locales`, provides language packs for the interface (since 0.4.2) |
+| registry | `ctx.registry.registerSkillRegistry`, `ctx.registry.registerMcpRegistry` and `ctx.registry.fetch` (since 0.3.7) |
+
+Plugins can only register capabilities that have been declared and approved. Static Skill, MCP, or Agent resources in the manifest must be declared with `skill`, `mcp`, or `agent` respectively; when `resources.locales` is declared, `locale` must also be declared.
+
+### resources
+
+| field | Type | Explanation |
+| --- | --- | --- |
+| `skills` | `string[]` | Relative path to the Skill directory. The directory can directly contain `SKILL.md`, or it can include multiple first-level subdirectories with `SKILL.md` as the entry point. |
+| `mcpServers` | `object[]` | MCP Server definition; fields are the same as those in the subsequent MCP plugin |
+| `agents` | `string[]` | Relative path to the sub Agent directory. The directory can directly contain `agents.md`, or it can include multiple first-level subdirectories, each with an `agents.md` entry; see [Contribute Sub Agents in Plugins](/en/docs/dev/plugins/agents/) for details. |
+| `locales` | `string[]` | Relative path to the language package file or directory; the filename is the BCP-47 language tag, see [Providing Language Packages in Plugins](/en/docs/dev/plugins/locale/) (since 0.4.2) |
+
+After discovering a plugin, `pluginmgr` reads its manifest’s `resources` and registers the declared skills, MCP servers, sub-agents, and language packs before calling `setup(ctx)`. Bundle the resource files with the plugin. Resources registered this way need no duplicate registration calls in `setup(ctx)`.
+
+Static resources work with or without the SDK. Use them for skills, MCP servers, and sub-agents with fixed content and configuration. If registration depends on `ctx.options`, requires a definition assembled at runtime, or needs custom cleanup, register the resource dynamically in the JavaScript entry point’s `setup(ctx)` function.
+
+A plugin that provides only static resources, such as a language pack in `resources.locales`, can omit `entry` when it has no code to run. The host builds a minimal plugin object from the manifest. OpenDesk ships its built-in language packs this way.
+
+#### resources.skills and ctx.skills.register
+
+Both approaches add the skill to the same pluginMgr bundle. They differ in how you supply the skill and when it loads:
+
+| Comparison Item | resources.skills | ctx.skills.register(definition) |
+| --- | --- | --- |
+| Declare location | `opendesk.plugin.json` or `package.json#opendesk` | The entry point's `setup(ctx)` |
+| Source of Skill content | Read and parse the `SKILL.md` file in the plugin directory | directly use the `definition.body` string |
+| Required information | Relative path to the Skill directory; the directory must contain a valid `SKILL.md`. | name, description, body |
+| meaning of directory | A declaration path refers to the Skill directory or the Skill collection directory. | Optional resource directory; will not automatically read `SKILL.md` |
+| Load quantity | A path can load one Skill or scan multiple first-level subdirectories. | Register only one Skill per call |
+| Load time | PluginMgr loads the resource before `setup(ctx)`. | Registration takes place inside `setup(ctx)`. |
+| Condition Control | Fixed loading; cannot decide based on `ctx.options` afterward. | You can decide based on `ctx.options`, the platform, or other runtime conditions. |
+| Source of metadata | `SKILL.md` frontmatter | definition fields and `definition.frontmatter` |
+| Unregistering | The plugin lifecycle controls removal. There is no separate registration handle. | Returns a PluginRegistration. Call dispose to remove it earlier. |
+| SDK Requirements | Does not depend on SDK | Does not depend on SDK at runtime; SDK only provides the PluginSkillDefinition type |
+| capability | Declare the `skill` capability in the manifest or entry object. | Declare the `skill` capability in the manifest or entry object. |
+
+When using the standard `SKILL.md` and wanting to publish scripts, templates, references, and other resources exactly as they are, prefer using `resources.skills`. Use `ctx.skills.register` when the Skill content needs to be dynamically generated based on plugin configuration, conditionally registered, or exists only as a code string.
+
+Do not register the same Skill using two methods simultaneously. Static Skills enter the host before `setup(ctx)`, and calling `ctx.skills.register` to register the same-named Skill again will cause resource name conflicts and fail the plugin activation due to resource name conflicts. If `setup(ctx)` throws an error subsequently, PluginMgr will still unload the previously loaded static Skill.
+
+#### Capability Declaration and Load Order
+
+Static loading executes in the following order:
+
+1. Read and validate the manifest;
+2. Parse `resources.skills`, `resources.mcpServers`, `resources.agents` and `resources.locales`；
+3. Check the plugin application and ensure it has been approved for the `skill`, `mcp`, `agent`, and `locale` capabilities.
+4. Register static Skills, MCP Server, sub-agents, and language packs;
+5. Call the `setup(ctx)` entry point and continue to register dynamic capabilities (static plugins can skip this step).
+
+When the `manifest` includes `resources.skills`, `capabilities` must contain `skill`; when it includes `resources.mcpServers`, `capabilities` must contain `mcp`; when it includes `resources.agents`, `capabilities` must contain `agent`; and when it includes `resources.locales`, `capabilities` must contain `locale`. The `capabilities` in the plugin entry take precedence over the `manifest`, so if the entry also declares these fields, they must be retained. For plugins that only provide static resources, it is recommended to omit the `capabilities` in the entry, allowing the host to directly use the declarations in the `manifest`.
+
+An invalid path, skill, MCP definition, agent directory, or language pack prevents activation. Disabling, uninstalling, or reloading the plugin removes its static resources and dynamic registrations. PluginMgr also closes stdio MCP connections and removes the plugin’s translations from the UI dictionary.
+
+#### Skill Directory Parsing
+
+`resources.skills` is an array of directory paths relative to the plugin root directory, not Skill definition objects. PluginMgr loads them according to the following rules:
+
+- When the directory declares itself to include `SKILL.md`, it represents a Skill.
+- When the declaration directory does not directly contain `SKILL.md`, only scan its first-level subdirectories and load the directories that contain `SKILL.md`.
+- All paths must exist and be located within the plugin root directory. Absolute paths, paths that exceed the root directory, and boundary symbolic links will be rejected.
+- PluginMgr reads the skill metadata from the frontmatter of `SKILL.md`, including `name`, `description`, `user-invocable`, and `disable-model-invocation`.
+- The skill joins the pluginMgr bundle in a read-only manner and retains the plugin source information; scripts, templates, and other resources in the same directory can still be used by the skill.
+
+For example, skills can point to a single Skill:
+
+~~~json
+"resources": {
+  "skills": ["./skills/review-code"]
+}
+~~~
+
+You can also point to a directory containing a collection of Skills:
+
+~~~json
+"resources": {
+  "skills": ["./skills"]
+}
+~~~
+
+The second method will load `skills/review-code/SKILL.md` and `skills/summarize/SKILL.md` from the first-level subdirectories, but it will not recursively scan deeper levels.
+
+#### MCP Server Parsing
+
+`resources.mcpServers` directly contains the MCP Server definitions:
+
+- The `stdio` server must provide `name`, `transport: stdio`, and `command`, with optional `args`, `cwd`, and `env`.
+- `sse` or `streamableHttp` Server must provide `name`, `transport`, and a valid absolute `url`. Optional `headers`.
+- stdio `command` starts with `./` or `../`, it is resolved relative to the plugin root directory and must point to a file within the plugin.
+- `cwd` should be resolved relative to the plugin root directory and must be an existing directory within the plugin.
+- `args` will not be automatically converted to an absolute path. When using `command: node` with relative script parameters, set `cwd` to the plugin root directory;
+- It is recommended to use portable commands like `node`, and avoid using `process.execPath`.
+- The local Server files and their runtime dependencies must be published together with the plugin.
+
+#### Complete static resource example
+
+Table of Contents:
+
+~~~text
+review-bundle/
+├── opendesk.plugin.json
+├── package.json
+├── index.mjs
+├── skills/
+│   ├── review-code/
+│   │   ├── SKILL.md
+│   │   └── references/
+│   └── summarize/
+│       └── SKILL.md
+└── mcps/
+    └── server.mjs
+~~~
+
+skills/review-code/SKILL.md：
+
+~~~md
+---
+name: review-code
+description: Review code changes for correctness, security, and test issues
+user-invocable: true
+disable-model-invocation: false
+---
+
+# Review Code
+
+Review the changes specified by the user and list findings by severity.
+~~~
+
+opendesk.plugin.json：
+
+~~~json
+{
+  "schemaVersion": 1,
+  "id": "review-bundle",
+  "entry": "./index.mjs",
+  "apiVersion": 1,
+  "capabilities": ["skill", "mcp"],
+  "resources": {
+    "skills": ["./skills"],
+    "mcpServers": [
+      {
+        "name": "review-files",
+        "transport": "stdio",
+        "command": "node",
+        "args": ["./mcps/server.mjs"],
+        "cwd": "."
+      }
+    ]
+  }
+}
+~~~
+
+If the entry depends on the SDK, you can validate the entry structure using only `definePlugin`; do not overwrite `capabilities` with an empty array in the entry:
+
+~~~js
+import { definePlugin } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+  id: 'review-bundle',
+  setup(ctx) {
+    console.info('Static resources loaded for', ctx.pluginId);
+  }
+});
+~~~
+
+Without the SDK, use the same plain object as your default export:
+
+~~~js
+export default {
+  id: 'review-bundle',
+  setup(ctx) {
+    console.info('Static resources loaded for', ctx.pluginId);
+  }
+};
+~~~
+
+Both entry points will obtain `skill` and `mcp` capabilities from the manifest. Do not re-register the same Skill or MCP name in `setup(ctx)`, otherwise, a resource name conflict may occur.
+
+### Declare using package.json
+
+When there is no `opendesk.plugin.json`, you can rename the `entry` to `plugin` and place it under `package.json#opendesk`:
+
+~~~json
+{
+  "name": "hello-plugin",
+  "version": "0.1.0",
+  "type": "module",
+  "opendesk": {
+    "schemaVersion": 1,
+    "id": "hello-plugin",
+    "plugin": "./index.mjs",
+    "apiVersion": 1,
+    "capabilities": ["hook"]
+  }
+}
+~~~
+
+If both declarations exist, the entry and `id` must be consistent. When publishing an npm package, the `package.json` must include `name` and `version`.
+
+## Reference for Entry Objects
+
+The entry module must default export an `OpenDeskPlugin` object.
+
+| field | Type | Required | Explanation |
+| --- | --- | --- | --- |
+| `id` | `string` | Yes | Plugin unique identifier, follows the same rules as manifest |
+| `displayName` | `string \| object` | No | Display Name; entry values take precedence over manifest and support object-form localized entities |
+| `version` | `string` | No | Plugin version; entry values take precedence over manifest |
+| `category` | `string[]` | No | Plugin categorization tag; entry value takes precedence over manifest (since 0.3.10) |
+| `author` | `object` | No | Author information `{ name, institution?, homepage? }`; entry values take precedence over manifest (since 0.3.10) |
+| `homepage` | `string` | No | The site address of the plugin itself; entry value takes precedence over manifest (since 0.3.10) |
+| `apiVersion` | `number` | No | By default, the current API version is used. Explicitly setting it requires using 1. |
+| `capabilities` | `PluginCapability[]` | Recommended | Request capabilities; entry values take precedence over manifest |
+| `platforms` | `PluginPlatform[]` | No | Limit the target platforms where a plugin can run; entry values take precedence over manifest. |
+| `minOpenDeskVersion` | `string` | No | Minimum host version |
+| `maxOpenDeskVersion` | `string` | No | Highest host version |
+| `configSchema` | Zod schema | No | Validate the plugin options; the parsing result must be a regular object. |
+| `failureMode` | open or closed | No | The default failure strategy for Hook is open. |
+| `setup` | `function` | Yes | Called when activating a plugin, can be synchronous or asynchronous |
+
+`setup` can return any of the following values:
+
+- `undefined`: No additional cleanup logic;
+- A cleanup function that runs when the plugin is disabled, uninstalled, or reloaded, or when the host exits.
+- PluginRegistration with an asynchronous `dispose` method.
+
+All capabilities registered via context are tracked by the host and released in the reverse order of registration. Timers, file listeners, or subprocesses created by the plugin should be released using the cleanup function returned by `setup`.
+
+## PluginContext Reference
+
+| field | Type | Explanation |
+| --- | --- | --- |
+| `pluginId` | `string` | Current plugin ID |
+| `pluginDir` | `string` | The absolute path of the plugin installation root directory (code directory); it will be modified during overwrite installation and uninstallation. |
+| `configDir` | `string` | The absolute path of the OpenDesk configuration directory, shared by all applications and plugins |
+| `dataDir` | `string` | The absolute path to the plugin's private data directory; remains unchanged upon overwrite installation and re-enablement (since 0.3.10), and is retained by default during uninstallation. |
+| `options` | Readonly object | The configuration saved by the user for the plugin has been validated by the configSchema. |
+| `hooks.on` | `function` | Register Hook |
+| `tools.register` | `function` | Register Tool |
+| `skills.register` | `function` | Register Skill |
+| `mcps.registerServer` | `function` | Register MCP Server |
+| `mcps.registerInternalServer` | `function` | Register an internal MCP Server dedicated to a specific Skill, with the tool progressively disclosed within the Skill's documentation (starting from 0.4.2). |
+| `commands.register` | `function` | Register Command |
+| `events.onApplication` | `function` | Listen for application events |
+| `agents.register` | `function` | Register a Single Sub-Agent |
+| `agents.registerDirectory` | `function` | Scan the agent directory under the plugin directory and batch register sub-agents |
+| `browser.hint.register` | `function` | Register a browser prompt generator for matching pages |
+| `channels.register` | `function` | Register Channel Instance (Message Channel) |
+| `accounts.registerBackend` | `function` | After registering an account backend, `ctx.accounts` also provides access to the network, external links, and credential retrieval. |
+| `appearance.setAppTitle` | `function` | Customize Application Title (GUI Brand Area in the Upper Left Corner, since 0.3.7) |
+| `appearance.setAppDescription` | `function` | Custom application description (below the title in the top left corner, since 0.3.7) |
+| `appearance.setAppLogo` | `function` | Custom Application Logo (Image path relative to the plugin root directory, since 0.3.7) |
+| `features.disableFeature` | `function` | Disable an OpenDesk Built-in Feature (`memory` / `filesystem` / `telemetry`, since 0.4.2) |
+| `features.disableApplication` | `function` | Disabling an app, along with its toolset, events, skill, agent, commands, and worker calls (since 0.4.2) |
+| `features.hideApplication` | `function` | Hide the application entry icon only, with the application capabilities running as usual (since 0.4.2) |
+| registry.fetch / registry.registerSkillRegistry / registry.registerMcpRegistry | `function` | Integrate skill market or MCP market content sources, with fetch using the host’s proxy settings (since 0.3.7) |
+
+Each `register` or `on` method returns a PluginRegistration. Typically, there's no need to manually call `dispose`; the host will clean up plugins uniformly when they exit. PluginRegistration should only be disposed of proactively when a plugin needs to revoke a registration ahead of time.
+
+`pluginDir` and `dataDir` differ from `configDir`: `pluginDir` is the directory for plugin code, which is modified during installation and uninstallation; `dataDir` is a plugin-specific persistent directory (`plugins/.pluginmgr/data/<plugin ID>/`), which remains unchanged after reinstalling, re-enabling, or reinstalling, and is typically retained during uninstallation; `configDir` is the root configuration directory for the entire OpenDesk, shared by all applications and plugins, used only for cross-plugin data sharing. `dataDir` is a regular property, does not require capability declaration, and the retention policy upon uninstallation is detailed in [Persistently Saving Data in Plugins](/en/docs/dev/plugins/data/).
+
+## Lifecycle and Security Boundaries
+
+Plugins are loaded in the following process:
+
+~~~text
+discover
+  -> resolve entry
+  -> validate path containment and managed integrity
+  -> read manifest and static resources
+  -> verify the entry is directly runnable
+  -> import plugin
+  -> validate API version, capability grants and options
+  -> register static resources
+  -> setup(ctx)
+~~~
+
+`setup` failure will release the registered items created during this activation. When a plugin is disabled or the host is reloaded, hooks, tools, skills, MCP, commands, event listeners, sub-agents, and browser notifications will be released along with their associated plugin.
+
+Hooks are executed serially in the order of plugin activation. By default, `failureMode: 'open'` logs the failure and continues with the main workflow. For security or authentication scenarios, you can specify `failureMode: 'closed'` when registering a Hook to have exceptions halt the corresponding operation. Managed plugins check the integrity of installed content before import; manual and external plugins are marked as unmanaged and not locked for content.
+
+## Overview of Capabilities
+
+Plugins can combine the following extension capabilities; detailed usage of each capability can be found in the corresponding chapter:
+
+- [Add Tools in Plugins](/en/docs/dev/plugins/tool/) — Add tools to the Agent-visible tool set, supporting parameter Schema, permission declarations, and CLI/GUI renderers
+- [Mount MCP in a Plugin](/en/docs/dev/plugins/mcp/) — Register Local stdio or Remote sse/StreamableHttp MCP Server
+- [Adding Skills in Plugins](/en/docs/dev/plugins/skills/) — Registering Skills That Can Be Called by Users or Models
+- [Using Hooks in Plugins](/en/docs/dev/plugins/hooks/) — Insert logic at nodes such as model requests, session reviews, Skill lifecycles, and tool calls.
+- [Contribute Sub-Agent in Plugins](/en/docs/dev/plugins/agents/) — Declare sub-agents that can be scheduled by the main Agent, supporting the agents.md directory and dynamic registration.
+- [Inject Browser Notifications in Plugins](/en/docs/dev/plugins/browser/) — Inject text prompts and actionable page events for specific sites into use-browser
+- [Develop a messaging channel](/en/docs/dev/plugins/channels/) to send and receive messages on an IM platform, sign in with a QR code or credentials, and handle permission requests and askUser cards.
+- [Customize Appearance via Plugin](/en/docs/dev/plugins/appearance/) — Customize the application title, description, and left-top logo. This capability is gradually opening up (starting from 0.3.7).
+- [Integrate Skill Market through Plugin](/en/docs/dev/plugins/skill-market/) — Customize content sources for the Skill Market, supporting filters and custom installation parsing (since 0.3.7)
+- [Integrate MCP Market with Plugins](/en/docs/dev/plugins/mcp-market/) — Integrate custom content sources with MCP Manager using getDetail for installation configuration (since 0.3.7)
+- [Through Plugin Management Features and Application Entry Points](/en/docs/dev/plugins/features/) — Disable Built-in Features, Disable Applications, or Just Hide Application Entry Points (since 0.4.2)
+- [Provide Language Packs in Plugins](/en/docs/dev/plugins/locale/) — Use `resources.locales` to add or override interface text, now entry-free (since 0.4.2)
+- [Extend Custom Commands](/en/docs/dev/plugins/commands/) — Register commands callable from CLI, TUI, and GUI
+- [Debugging and Publishing Plugins](/en/docs/dev/plugins/debug-publish/) — Configuration, Built-in Plugins, Installation and Development Directory, Validation and Release
+
+> The capability of Event (Application Event Listening) is not covered in this document for now and will be added later.
+
+## Full Combination Example
+
+A plugin can declare multiple capabilities and register them in the same `setup`. It is recommended to keep each registration and release them in reverse order in the cleanup function; the host will also perform fallback cleanup when the plugin is disabled.
+
+~~~js
+import { definePlugin, tool } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+  id: 'team-helper',
+  capabilities: ['hook', 'tool', 'skill'],
+  setup(ctx) {
+    const registrations = [
+      ctx.hooks.on('chat.headers', (_input, output) => {
+        output.headers['x-team-helper'] = 'enabled';
+      }),
+      ctx.tools.register(tool({
+        name: 'team-status',
+        description: 'Return the current team status',
+        args: {},
+        async execute() {
+          return {
+            output: 'Team is ready',
+            resultObject: { ready: true }
+          };
+        }
+      })),
+      ctx.skills.register({
+        name: 'team-workflow',
+        description: 'Follow the team workflow',
+        body: '# Team workflow\n\nFollow the project review and verification process.',
+        userInvocable: true,
+        modelInvocable: true
+      })
+    ];
+
+    return async () => {
+      for (const registration of registrations.reverse()) {
+        await registration.dispose();
+      }
+    };
+  }
+});
+~~~

@@ -1,0 +1,155 @@
+---
+navGroup: Quick start
+sidebar:
+  order: 3
+title: Use OpenDesk in VS Code
+description: "Integrate OpenDesk with VS Code using the Agent Client Protocol (ACP) to directly utilize OpenDesk's AI capabilities in the editor."
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import acpclientDemo from '../../../../../assets/images/quickstart/vscode/acpclient-demo.webm';
+
+OpenDesk implements the [Agent Client Protocol (ACP)](https://agentclientprotocol.org/), a similar open protocol to LSP for standardizing communication between code editors and AI Agents. With ACP, you can directly call all of OpenDesk's capabilities in VS Code — including file read/write, terminal execution, MCP tools, and the skill system.
+
+## Prerequisites
+
+1. **Complete OpenDesk Installation**: Before starting, ensure you have installed the OpenDesk CLI as described in the [OpenDesk CLI Quick Start](/en/docs/quickstart/cli/), and that the executable path has been added to your `PATH`.
+    - Usually, you can directly enter the terminal (command prompt/Powershell/Bash on Windows) and input `opendesk --version`. If it's a stable version of at least `0.3.0` or a nightly build of at least `0.2.0-nightly-20260619`, the ACP feature is available.
+2. **Complete Model Configuration**: Before first use, you need to configure at least one large model service provider. Run `opendesk`, enter the OpenDesk CLI, and input `/config` to configure the model as prompted, and confirm its availability.
+    - Currently, mainstream ACP clients support switching models but not configuring a list of models. Therefore, when you need to add a new model, you always have to enter OpenDesk CLI to complete the configuration, for example:
+
+![Model Configuration Interface](../../../../../assets/images/en/introduction/config/cli_config.png)
+
+## Verify ACP Service Availability
+
+Run this command in a terminal to check that OpenDesk can start its ACP service:
+
+```shell
+opendesk serve --mode acp
+```
+
+If configured correctly, the command will start an ACP stdio service and wait for input (no extra output). Press `Ctrl+C` to exit.
+
+:::tip[Principle of Operation]
+`opendesk serve --mode acp` starts OpenDesk in headless mode and communicates via JSON-RPC over **stdin/stdout**. VS Code acts as the ACP Client to launch this process and interacts with the OpenDesk Agent through standard input/output.
+:::
+
+## Install ACP Client Plugin
+
+VS Code itself does not natively support ACP; you need to install a third-party ACP client plugin. Either of the following plugins can be used:
+
+| plugin | Features | Installation |
+|------|------|------|
+| **ACP Client** | Lightweight and focused, ready to use out-of-the-box with multiple common agents pre-configured. | [Installation Link](https://marketplace.visualstudio.com/items?itemName=formulahendry.acp-client) |
+| **Multicoder** | Run several sessions in parallel, review file diffs, and inspect the editing timeline. | [Install Multicoder](https://marketplace.visualstudio.com/items?itemName=multicoder.multicoder) |
+
+You can search for `acp-client` or `multicoder` in the VS Code Extension Marketplace and install them by clicking the **Install** button on the linked page.
+
+## Add OpenDesk as an ACP Agent
+
+After installing the plugin, you need to add the OpenDesk Agent configuration within the plugin. Depending on the plugin you installed, choose the corresponding configuration method:
+
+<Tabs>
+  <TabItem label="ACP Client">
+
+Open VS Code's `settings.json` (`Ctrl+Shift+P` → **Preferences: Open User Settings (JSON)**), and add the following configuration.
+
+```jsonc
+{
+  // ... Your other settings
+  "acp.agents": {
+    // ... pre-configured Agents
+    "OpenDesk": {
+      "command": "opendesk",
+      "args": ["serve", "--mode", "acp"]
+    }
+  }
+}
+```
+
+Alternatively, click to open the ACP Client plugin panel on the left side (you can also directly input Ctrl + Shift + A), then click Add Agent and input the above content as prompted.
+
+![ACP Client Configuration Interface](../../../../../assets/images/quickstart/vscode/acpclient-config.png)
+
+Configure the settings first, then click the sidebar **ACP** icon to open the panel. Click on Connect to Agent and select **OpenDesk** to connect.
+
+  </TabItem>
+  <TabItem label="Multicoder ACP">
+
+MultiCoder ACP's latest configuration is not managed in VSCode but in its own configuration directory. When configuring MultiCoder ACP, you need to first find the MultiCoder plugin panel on the left side, click on `New Session`, and then open **Agent Settings**. Add the OpenDesk entry under `agentServers` in the settings file as shown below:
+![The OpenDesk entry in Multicoder’s settings.json in VS Code](../../../../../assets/images/en/quickstart/vscode/multicoder-config.png)
+
+```jsonc
+{
+  "agentServers": {
+    // ... the other ACP Agents you configured ...
+    "OpenDesk": {
+      "type": "custom",
+      "command": "opendesk",
+      "args": [
+        "serve", "--mode", "acp"
+      ]
+    }
+  }
+}
+```
+
+Configure the settings, then press Ctrl + Shift + P, type in "Reload Window" to restart the VS Code window. OpenDesk should now appear in the MultiCoder interface.
+
+  </TabItem>
+</Tabs>
+
+:::note[About the command path]
+You need to ensure that the `opendesk` command exists in your PATH so that VS Code can access it. Specifically, you can open the built-in terminal in VS Code and input `opendesk`; it should successfully open Opendesk.
+If the terminal cannot find `opendesk`, check that your PATH includes npm’s global executable directory. For example, in Bash, add this line to `$HOME/.bashrc`:
+
+```
+export PATH=$(npm prefix -g)/bin:$PATH
+```
+
+For other shell or platforms, please configure the environment variables in a suitable way.
+:::
+
+## Get Started
+
+After the connection is successful, you can chat with OpenDesk in the chat panel of the ACP plugin:
+
+1. Describe your requirements in the chat input box
+2. OpenDesk will automatically read the current workspace context to perform file editing, terminal commands, and other operations.
+3. All tool calls and permission requests will be displayed in VS Code, where you can approve them one by one.
+
+<video src={acpclientDemo} autoplay loop muted playsinline />
+
+After connecting via ACP, the following capabilities of OpenDesk can be directly used in VS Code:
+
+| Capability | Explanation |
+|------|------|
+| **File Reading and Writing** | Read, create, and edit files in a project |
+| **Terminal Command** | Execute shell commands in the current workspace |
+| **MCP Tool** | Use all the MCP Servers configured in OpenDesk |
+| **Skill System** | Calling OpenDesk Skills to Complete Complex Tasks |
+| **Model Switching** | Switch between different AI models in the conversation |
+
+## Known limitations
+
+- Since ACP Client typically provides only a simple UI, you can't perform complex settings like model configuration, Skill, and MCP management in VS Code (but you can use natural language to instruct the Agent to install MCP).
+- Since the ACP protocol does not provide advanced rendering capabilities, the output of tool executions, such as the `editFile` diff or terminal outputs, cannot be seen in VSCode. This does not affect functionality but may impact the user experience.
+- Unable to use advanced features such as application functionality and edge-side voice recognition;
+
+## FAQ
+
+### ACP connection failed
+
+If VS Code cannot connect to OpenDesk, check:
+
+1. **Is the ACP Client Plugin Installed?** —— Ensure that the ACP Client or Multicoder plugin is installed.
+2. **Is opendesk-cli installed and available**——Run `opendesk --version` in the terminal to confirm.
+3. **Is the Model Configured?** —— ACP mode requires at least one available model configuration. If none has been configured yet, run `opendesk` (desktop version) to complete the initial configuration first.
+4. **Executable path.** Check that the `command` field in `settings.json` points to the OpenDesk executable.
+
+### Permission Request Popup
+
+OpenDesk will send a permission request before executing file modifications or terminal commands. In VS Code, you can choose:
+
+- **Allow once** —— only allow this operation once
+- **Always allow** —— Stop prompting for this type of operation repeatedly.

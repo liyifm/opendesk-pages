@@ -1,0 +1,186 @@
+---
+navGroup: Plugin development
+sidebar:
+  order: 48
+title: Package skills
+description: "Register the Skill in the plugin and mount internal tools and internal MCP server for the Skill."
+---
+
+import VersionNote from '../../../../../../components/VersionNote.astro';
+
+A plugin registers instructions that users or models can invoke as skills in the pluginMgr bundle. Each skill can include its own tools and MCP servers.
+
+## PluginSkillDefinition type definition
+
+| field | Type | Required | Explanation |
+| --- | --- | --- | --- |
+| `name` | `string` | Yes | Skill names must start with a letter and can only contain letters, numbers, dots, underscores, and hyphens. |
+| `description` | `string` | Yes | Skill Usage, Cannot Be Empty |
+| `body` | `string` | Yes | Markdown body of the skill |
+| `directory` | `string` | No | Skill resource directory, relative to pluginDir; must exist and be located within the plugin root directory. |
+| `frontmatter` | `object` | No | Additional frontmatter; name and description are overridden by top-level fields |
+| `userInvocable` | `boolean` | No | Whether users are allowed to directly invoke |
+| `modelInvocable` | `boolean` | No | Is model invocation allowed? |
+| `tools` | `ToolDefinition[]` | No | Built-in internal tools (since 0.4.2), progressively disclosed in the text. See [Mount Independent Tools](#mount-standalone-tools). |
+| `mcps` | `PluginMcpServerDefinition[]` | No | The internal MCP server (version 0.4.2 and later) under the Skill name, see [Mounting MCP Server](#mount-mcp-server) for details. |
+
+## Register a Skill in the Plugin
+
+~~~js
+import { definePlugin } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+  id: 'review-skills',
+  capabilities: ['skill'],
+  setup(ctx) {
+    return ctx.skills.register({
+      name: 'review-code',
+      description: 'Review the requested code change',
+      body: [
+        '# Review Code',
+        '',
+        'Inspect the requested change and report correctness, security and test findings.'
+      ].join('\n'),
+      directory: './skills/review-code',
+      userInvocable: true,
+      modelInvocable: true
+    });
+  }
+});
+~~~
+
+Without relying on the SDK, export a regular object as the entry point, with fields identical to the example above. `setup` can return a cleanup function or
+`PluginRegistration`; registration items are released when the plugin is disabled, reloaded, or the host exits.
+
+## Batch register based on the existing SKILL.md or Skill directory
+
+If the Skill already exists as a standard `SKILL.md`, it is more appropriate to use the static declaration in the manifest's `resources.skills`.
+The host scans the declared directory and registers the skills it finds in files named `SKILL.md`. See the [plugin structure overview](/en/docs/dev/plugins/) for the `resources.skills` resolution rules.
+
+~~~json
+{
+  "schemaVersion": 1,
+  "id": "review-skills",
+  "entry": "./index.mjs",
+  "apiVersion": 1,
+  "capabilities": ["skill"],
+  "resources": {
+    "skills": ["./skills"]
+  }
+}
+~~~
+
+Static declarations work with or without the SDK. The entry module must export a valid plugin object with a `setup` function, even if the function does nothing. The host maps the frontmatter fields `name`, `description`, `user-invocable`, and `disable-model-invocation` to the corresponding fields in `PluginSkillDefinition`.
+
+When using the standard `SKILL.md` and wishing to publish scripts, templates, references, and other resources exactly as they are, prioritize using `resources.skills`.
+Use `ctx.skills.register` when the skill content needs to be dynamically generated based on plugin configuration, requires conditional registration, or only exists as a code string.
+Do not register the same Skill using two methods simultaneously, as this can cause plugin activation failure due to resource name conflicts.
+
+Static `SKILL.md` declarations do not support `tools` or `mcps`. To attach tools implemented by the plugin, register the skill with `ctx.skills.register` inside `setup`.
+
+## Mount tools in registered Skills
+
+<VersionNote since="0.4.2"></VersionNote>
+
+Register frequently used tools directly. For tools and MCP servers needed only by a particular skill, attach them to that skill. OpenDesk then adds their definitions to the model’s context only when the skill loads, reducing context usage.
+
+### Progressive Disclosure Model
+
+Skills come with internal tools that do not use `ctx.tools.register` and do not occupy a spot in the top-level task tools. Instead, they are progressively disclosed within the Skill text.
+
+1. The model should see the Skill in the available skills list (the name and description in the frontmatter).
+2. The model calls `LoadSkill` to load the Skill. After loading, a `<tools>` list appears at the end of the body, sequentially listing the internal tools.
+   Name, Description, and Parameter Schema.
+3. Invoke `CallSkillTool` (parameters `bundleName`, `skillName`, `toolName`, `arguments`) to execute by name.
+
+`bundleName` and `skillName` already serve as the namespace, so `toolName` will use the tool's actual name and will not include a plugin ID.
+Tool names within the same Skill must be unique; naming conflicts between different Skills do not affect each other and are distinguished by skillName.
+
+### Mount standalone tools
+
+Each entry in `tools` defines a function implemented by the plugin, using the same fields as `ctx.tools.register`: `name`, `description`, `args`, and `execute`. The SDK provides the `tool()` helper to build these definitions.
+
+~~~js
+import { definePlugin, tool } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+  id: 'review-skill-tools',
+  capabilities: ['skill'],
+  setup(ctx) {
+    ctx.skills.register({
+      name: 'review-code',
+      description: 'Review code changes with built-in helpers.',
+      body: [
+        '# Review Code',
+        '',
+        'Call the find_todos tool to list unfinished markers in the diff.'
+      ].join('\n'),
+      tools: [
+        tool({
+          name: 'find_todos',
+          description: 'List TODO/FIXME markers found in the provided diff text',
+          args: {
+            diff: tool.schema.string().describe('Unified diff text to scan')
+          },
+          async execute(args, context, result) {
+            const lines = args.diff.split('\n').filter((line) => /TODO|FIXME/.test(line));
+            result.attachResult(`Found ${lines.length} markers`);
+            return { output: lines.join('\n') || 'No TODO/FIXME markers found.' };
+          }
+        })
+      ]
+    });
+  }
+});
+~~~
+
+Tool names within a skill must be unique after replacing each character matching `[^a-zA-Z0-9_-]` with `-`.
+Conflicts will be reported as `plugin.skill_tool_name_conflict` when the plugin is activated.
+
+### Mount MCP Server
+
+The `mcps` field attaches one or more MCP servers to a skill. Each entry accepts the same parameters as [`registerServer`](/en/docs/dev/plugins/mcp/), including the stdio, SSE, and streamable HTTP transports. OpenDesk evaluates the definitions during `setup`, so you can derive their parameters from the plugin configuration or runtime environment.
+
+- **Connection.** The server connects when the model loads the skill or a user opens its details in the Skill Center. Browsing the list of skills does not start a subprocess.
+- **Idle timeout.** After 30 minutes without a tool call, OpenDesk disconnects and releases the subprocess. The next call reconnects on demand.
+- **Visibility.** The MCP gateway cannot discover or call these internal tools. The MCP Manager lists the server as read-only and identifies its plugin. Disabling or uninstalling the plugin removes the entry.
+
+~~~js
+import { definePlugin } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+  id: 'review-skill-mcp',
+  capabilities: ['skill'],
+  setup(ctx) {
+    ctx.skills.register({
+      name: 'review-code',
+      description: 'Review code changes backed by an internal MCP server.',
+      body: [
+        '# Review Code',
+        '',
+        'Call the read_diff tool to load the change under review.'
+      ].join('\n'),
+      mcps: [
+        {
+          name: 'review-fs',
+          transport: 'stdio',
+          command: 'node',
+          args: ['./mcps/review-server.mjs'],
+          cwd: ctx.pluginDir
+        }
+      ]
+    });
+  }
+});
+~~~
+
+#### Model Visible Name
+
+| Scenario | `toolName` Form | Example |
+| --- | --- | --- |
+| `tools` field | Tool Original Name (Cleaned) | `find_todos` |
+| Only one internal MCP, and the flattened name does not conflict with a name in `tools`. | Tool Original Name | `read_diff` |
+| Multiple internal MCP servers | `serverName__toolName` (prefix disambiguation) | `fs__read`, `git__commit` |
+| One MCP server with a name that conflicts with a tool in `tools` (including hyphen/underscore variants) | Use `server__tool` | `fs__echo` |
+
+Flattened MCP tool descriptions will retain the `[MCP: serverName]` prefix to indicate the source. Within a skill, `mcps` server names must be unique after each character matching `[^a-zA-Z0-9_]` is replaced with `_`. A collision raises `plugin.skill_mcp_name_conflict` during activation. If the name matches a tool in `tools`, OpenDesk adds a prefix to distinguish the two names for the model.

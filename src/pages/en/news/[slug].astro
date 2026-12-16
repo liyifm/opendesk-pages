@@ -1,0 +1,11 @@
+---
+import ReleaseArticle from '../../../components/ReleaseArticle.astro';
+import { siteReleases } from '../../../lib/site-releases';
+
+export async function getStaticPaths() {
+  return (await siteReleases('en')).map((release) => ({
+    params: { slug: release.source.id }, props: { release },
+  }));
+}
+---
+<ReleaseArticle release={Astro.props.release} />

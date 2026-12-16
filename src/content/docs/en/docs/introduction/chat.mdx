@@ -1,0 +1,53 @@
+---
+navGroup: Getting to know OpenDesk
+sidebar:
+  order: 5
+title: Start your first task
+description: Start a conversation, attach files, and switch tasks in Desktop or the CLI.
+sourceSections:
+  start-a-task-in-desktop: ["在桌面端中发起任务对话","发起一个简单的对话"]
+  attach-an-image: ["在对话中附加图片"]
+  attach-a-document: ["在对话中附加文件"]
+  start-a-task-in-the-cli: ["在-cli-中发起任务对话","发起一个简单的对话-1"]
+  attach-a-file-in-the-terminal: ["在-cli-对话中附加文件"]
+---
+
+[Configure a model](/en/docs/introduction/config/) first. Then open a conversation and describe what you want OpenDesk to do.
+
+## Start a task in Desktop
+
+Click **New** in the upper left. Existing tasks keep running in the background. They appear in the sidebar with the label **In progress**. Click a task to return to it, or search for a word in its title.
+
+![The new task screen](../../../../../assets/images/en/quickstart/desktop/home-new.jpg)
+
+### Attach an image
+
+Drag an image from your file manager into the message box, or paste it with **Ctrl+V** or **Command+V**. You can also right-click and choose Paste. The image appears above the box. Add a question or instruction and send the message.
+
+![An image attached to a message](../../../../../assets/images/en/introduction/chat/image.png)
+
+### Attach a document
+
+Drag the file into the message box. For supported formats, a blue file tag appears and OpenDesk can read the contents when you send your message. Built-in formats include DOC, DOCX, XLS, XLSX, CSV, PPTX, ODT, ODP, ODS, PDF, OFD, and RTF.
+
+For other formats, OpenDesk inserts the path. If you have a suitable skill installed, OpenDesk can follow its instructions to read or process the file.
+
+## Start a task in the CLI
+
+Once you have a default model, launch `opendesk` and type your request at the prompt.
+
+![CLI conversation prompt](../../../../../assets/images/en/introduction/chat/cli_simple.png)
+
+These commands also work while a task is running:
+
+- `/new` starts a new task. The previous one continues in the background.
+- `/switch` opens the task list. Use the arrow keys and press **Enter**, or type a keyword to filter the list.
+- `/stop` stops the current task, including tools that are still running.
+
+![The CLI suggests the switch command and shows its usage](../../../../../assets/images/en/introduction/chat/cli_switch.png)
+
+### Attach a file in the terminal
+
+Drag a file into the terminal to insert its path. OpenDesk recognizes image extensions and sends those files as images. For other files, the CLI relies on installed skills to read or edit the contents.
+
+Drag and drop depends on your terminal emulator. It has been tested in Windows Terminal and the built-in terminals on macOS and HarmonyOS PC. If drag and drop fails in your terminal emulator, report it in the [OpenDesk issue tracker](https://gitcode.com/openharmony-robot/OpenDesk/issues).

@@ -1,0 +1,141 @@
+---
+navGroup: Getting to know OpenDesk
+sidebar:
+  order: 8
+title: Configure a search engine
+description: ""
+---
+
+Intelligence agents rely on search engines to acquire external information, and the quality of this information directly impacts the output quality of the agents. These information sources include:
+
+- Timely news, stock prices, weather updates, and more;
+- Technical details that are not included in the training data of the large model itself, or have a low weight and were not memorized;
+- ……
+
+OpenDesk has built-in rich search engine integration capabilities, supporting web and academic searches. It can connect to the internet in real-time to retrieve information based on task needs, providing you with the latest and most accurate answers.
+
+## Overview of Search Engines
+
+OpenDesk supports multiple search tools, with agents calling these tools to retrieve information.
+
+![Search Engine Example](../../../../../assets/images/en/introduction/search/example.png)
+
+### WebFetch Web Fetch Tool
+
+The agent can use the WebFetch tool to retrieve the content of a specified webpage at any time. This feature integrates multiple strategies including direct retrieval, Readability, and calling the third-party Jina Reader, to obtain webpage results that are easier for the large model to understand.
+
+WebFetch is always available. There is no setting to turn it off.
+
+### WebSearch General Search Engine Tool
+
+The agent can invoke a general-purpose search engine to retrieve information. On the desktop or in the CLI interface, you can set options to switch the search engine or disable this feature. To ensure that the search results do not confuse the agent, we currently only allow the use of one search engine at a time.
+
+The list of search engines we currently support includes:
+
+- **Bing** is free and enabled by default. It searches by issuing HTTP requests and reading the resulting web pages. Choose between its China and global search modes.
+- **DuckDuckGo** is free and searches by issuing HTTP requests and reading the resulting pages. It can return good results, but connections from mainland China may be unreliable.
+- **Baidu** is free. It sends HTTP requests and reads the resulting pages. Only Chinese-language search is supported.
+- [**Bocha**](https://open.bochaai.com/) is a paid search service based in China. Individual users receive a monthly free allowance.
+- [**Exa.ai**](https://exa.ai/) is a paid overseas search service, but personal users have a certain amount of free quota each month. It offers stable network access in the Chinese region and is relatively recommended.
+- [Tavily](https://www.tavily.com/) is a paid overseas search service, but personal users have a certain amount of free quota per month. There are network instability issues in the Chinese region.
+- [**Brave**](https://search.brave.com/) is a paid overseas search service, but personal users have a certain amount of free quota each month. There are network instability issues in the Chinese region.
+
+### AcademicSearch academic search tool
+
+To facilitate research usage by academic users and provide technical enthusiasts with the latest tech information, we also offer integration with common academic search engines. Currently, this includes ArXiv preprint search and DBLP.
+
+If you don't need academic search tools, you can disable this option in the settings menu.
+
+## Configure the search engine in the desktop client
+
+### Configure via Natural Language (Recommended)
+
+On the desktop end, the most convenient configuration method is to directly tell OpenDesk your requirements using natural language:
+
+- "Set up Tavily Search"
+- "Check which search engines I can use now."
+- "Disable everything except Bing."
+
+OpenDesk will automatically call the search configuration skill to help you complete the setup.
+
+### Configure through the settings interface
+
+You can also manually manage search engines through the settings interface. Go to the settings page and find the "Search Engine Configuration" entry.
+
+![Search Engine Configuration](../../../../../assets/images/en/introduction/search/engines.png)
+
+Here you can:
+
+- Add the API Key for the Search Engine
+- Switch the default search engine (separately set for web search and academic search)
+- Enable or disable specific search tools
+
+### Configure Paid Search Engine
+
+For example, configuring Tavily Search:
+
+1. Go to the [Tavily Website](https://tavily.com/) to register an account and obtain an API Key.
+2. Find the Tavily search engine configuration in the OpenDesk settings
+3. Enter your API Key and save
+
+The configuration process for other paid search engines is similar and requires registration with the respective service provider to obtain an API Key.
+
+## Configure the search engine in the CLI
+
+### Configure via natural language
+
+As in Desktop, the easiest way to set up search in the CLI is to ask OpenDesk in a conversation:
+
+```
+Set up Exa search.
+```
+
+```
+Which search engines can I use right now?
+```
+
+```
+Disable every search engine except Bing.
+```
+
+![CLI Natural Language Configuration Search](../../../../../assets/images/en/introduction/search/cli_natural.png)
+
+### Configure with the /config command
+
+You can also enter the configuration interface using a slash command:
+
+1. Enter `/config` to open the settings interface
+2. Select **Search Settings**
+3. Add, modify, or delete search engines
+
+![Search Settings selected in the CLI configuration menu](../../../../../assets/images/en/introduction/search/cli_config.png)
+
+### Modify directly through the configuration file
+
+For scenarios requiring bulk configuration or automated deployment, edit the `applications.search` field in `~/.opendesk/setting.json`:
+
+```json
+{
+  "applications": {
+    "search": {
+      "channels": {
+        "tavily": { "api_key": "your-api-key-here" },
+        "brave": { "api_key": "your-api-key-here" },
+        "bocha": { "api_key": "your-api-key-here" },
+        "exa": { "api_key": "your-api-key-here" },
+        "bing": { "lang": "zh" }
+      },
+      "defaultWebSearch": "bing",
+      "defaultAcademicSearch": "arxiv",
+      "webSearchEnabled": true,
+      "academicSearchEnabled": true
+    }
+  }
+}
+```
+
+Note that the API key for the search channel is optional and can be filled in according to your needs; you don't need to include it for each one.
+
+:::tip[Web Search vs Academic Search]
+OpenDesk categorizes search engines into two types: web search and academic search. They can be separately configured for default engines and enabled states. When you ask for tech news, product prices, etc., the system uses web search; when you need to find papers or academic resources, the system switches to academic search.
+:::

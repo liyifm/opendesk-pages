@@ -1,0 +1,101 @@
+---
+navGroup: User manuals
+sidebar:
+  order: 25
+title: Desktop feature guide
+description: "OpenDesk Feature Guide"
+---
+
+# Feature guide
+
+OpenDesk's capabilities cover document processing, information retrieval, development assistance, and daily office work, among other areas. Below, we'll introduce what it can do for you and how to get the best results.
+
+---
+
+## File Management
+
+| What do you want to do? | How do I do it? | Suitable Scenarios |
+|-----------|-------|---------|
+| Read file content | Say "Read the xxx file" | View code, configuration, data, and logs |
+| Create or write to a file | "Help me create an xxx file with the following content..." | Document writing, configuration generation, report generation |
+| Modify the content in the file | "Change aaa to bbb in the xxx file" | Modify code, replace configuration items, and batch replace |
+| Search for a specific file | "Find all .ts files in the project" | Count files or find them by type |
+| Search for content in the file | `Search for code containing user authentication` | Find function definition, check reference locations |
+| Search for files naturally | "Find documents related to authentication" | When the filename is uncertain, perform semantic search |
+
+> **Tip**: After specifying the workspace directory, OpenDesk will operate only within that directory and will not affect files in other locations.
+
+---
+
+## Information Retrieval
+
+| What do you want to do? | Example |
+|-----------|------|
+| Network search | "Search for the latest React 19 features." |
+| Academic Paper Search | "Search for the latest papers related to Transformer (arXiv)" |
+| Scrape web content | "Extract the article text from this web page." (Provide URL) |
+
+---
+
+## Development Assistant
+
+| What can you do? | Example |
+|-----------|------|
+| Run commands and scripts | `Run npm test in the project directory`   `Compile this Go project` |
+| Understand the Code Repository | "Can you help me review the architecture of this project?" "Can you tell me what this function does?" |
+| Write and modify code | "Write a user login API" "Refactor the auth module, unify error handling" |
+| Diagnose Issues | "Why is this bug triggered?" "Why did the test fail?" |
+
+---
+
+## Calendar and To-Do
+
+| Capability | Explanation |
+|------|------|
+| Check the time | Get the current time, date, timezone, and other information |
+| Todo Management | Plan complex task steps and track progress—OpenDesk will automatically break down tasks and advance them one by one. |
+
+---
+
+## Tasks and Memories
+
+| Capability | Explanation |
+|------|------|
+| Parallel multitasking | Create multiple tasks simultaneously, each executing independently and without interfering with one another. |
+| Task History | Review what was done previously, check the execution process, and view the results. |
+| Long-term memory | Remember your preferences (such as coding styles, document format requirements), important decisions, project information, and maintain them across sessions. |
+
+---
+
+## Interaction Methods
+
+### Select and Confirm
+
+When OpenDesk needs your decision, it will provide options for you to choose from:
+
+- Choose the Technical Solution (「Use Scheme A or Scheme B?」)
+- Confirm Risk Operation (「This will delete the following 3 files. Continue?」)
+- Clarify Ambiguity in Requirements (e.g., "Are you referring to A or B?")
+
+### Follow-up and Iteration
+
+After the task is completed, you can directly add additional requirements without repeating the background.
+
+- 「Add a pie chart to display the proportions」
+- "Make the font a bit larger"
+- "Export as PDF"
+
+---
+
+## Usage Recommendations
+
+| Recommendation | Explanation |
+|------|------|
+| **Describe the goal, not the steps** | Say "generate the analysis report," not "read the file first, then create the charts, and finally write the report." |
+| **Provide Context** | Upload files, specify directories, and add format requirements for more accurate results |
+| **Agree on a plan** | For complex work, ask for a plan and approve it before execution. |
+| **Follow up in the same task** | Fine-tuning based on existing results is more efficient than re-describing. |
+
+---
+
+*Next: [Skill System](/en/docs/manual/desktop/skills/)*

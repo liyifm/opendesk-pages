@@ -1,7 +1,9 @@
 ---
-import { site } from '../../config/site';
+import { site, footerCopy } from '../../config/site';
 import footerLogo from '../../assets/images/common/footer-logo.svg?url';
 import footerLogoDark from '../../assets/images/common/footer-logo-dark.svg?url';
+const en = Astro.url.pathname.startsWith('/en/');
+const copy = footerCopy(en);
 ---
 
 <footer class="opendesk-sl-footer">
@@ -18,10 +20,10 @@ import footerLogoDark from '../../assets/images/common/footer-logo-dark.svg?url'
         alt="OpenAtom OpenHarmony"
       />
       <div class="opendesk-sl-footer__social">
-        <a class="opendesk-sl-footer__social-btn" href={site.socialLinks.email} target="_blank" rel="noopener noreferrer" title="邮件">
+        <a class="opendesk-sl-footer__social-btn" href={site.socialLinks.email} target="_blank" rel="noopener noreferrer" title={en ? 'Email' : '邮件'}>
           <i class="fa-solid fa-envelope"></i>
         </a>
-        <button class="opendesk-sl-footer__social-btn" type="button" title="资讯">
+        <button class="opendesk-sl-footer__social-btn" type="button" title={en ? 'News' : '资讯'}>
           <i class="fa-solid fa-qrcode"></i>
         </button>
         <a class="opendesk-sl-footer__social-btn" href={site.socialLinks.repo} target="_blank" rel="noopener noreferrer" title="GitCode">
@@ -33,15 +35,15 @@ import footerLogoDark from '../../assets/images/common/footer-logo-dark.svg?url'
       </div>
     </div>
     <div class="opendesk-sl-footer__foundation">
-      <p class="opendesk-sl-footer__foundation-desc">{site.foundationDesc}</p>
+      <p class="opendesk-sl-footer__foundation-desc">{copy.description}</p>
       <div class="opendesk-sl-footer__protocol-links">
-        {site.protocolLinks.map((link) => (
+        {copy.links.map((link) => (
           <a href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>
         ))}
       </div>
     </div>
     <div class="opendesk-sl-footer__bottom">
-      <span>开放原子开源基金会版权所有</span>
+      {!en && <span>开放原子开源基金会版权所有</span>}
       <span>{site.foundationCopyright}</span>
     </div>
   </div>

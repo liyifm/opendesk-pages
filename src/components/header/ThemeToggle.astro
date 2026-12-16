@@ -1,7 +1,10 @@
+---
+const en = Astro.url.pathname.startsWith('/en/');
+---
 <site-theme-toggle>
-  <button type="button" class="site-theme-toggle" data-theme-toggle aria-label="切换到深色主题" aria-pressed="false">
+  <button type="button" class="site-theme-toggle" data-theme-toggle data-light={en ? 'Switch to light theme' : '切换到浅色主题'} data-dark={en ? 'Switch to dark theme' : '切换到深色主题'} aria-label={en ? 'Switch to dark theme' : '切换到深色主题'} aria-pressed="false">
     <span aria-hidden="true"></span>
-    <span class="site-theme-toggle__label">主题</span>
+    <span class="site-theme-toggle__label">{en ? 'Theme' : '主题'}</span>
   </button>
 </site-theme-toggle>
 
@@ -25,7 +28,7 @@
         window.StarlightThemeProvider?.updatePickers?.(nextTheme);
         document.querySelectorAll('[data-theme-toggle]').forEach((item) => {
           item.dataset.theme = nextTheme;
-          item.setAttribute('aria-label', nextTheme === 'dark' ? '切换到浅色主题' : '切换到深色主题');
+          item.setAttribute('aria-label', nextTheme === 'dark' ? item.dataset.light : item.dataset.dark);
           item.setAttribute('aria-pressed', nextTheme === 'dark' ? 'true' : 'false');
         });
       };

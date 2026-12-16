@@ -44,9 +44,10 @@ const findMarkdownDownload = (body: string, labelPattern: RegExp) => {
 const inferCliCommand = (body: string) =>
   body.match(/`([^`]*(?:npm|pnpm|yarn)[^`]*@bitclub\.ai\/opendesk-cli[^`]*)`/)?.[1];
 
-const inferArchFromUrl = (url: string): CpuArch | undefined => {
+const inferAssetArch = (url: string, label?: string): CpuArch | undefined => {
   if (/arm64|aarch64/i.test(url)) return 'arm64';
   if (/x86|x64|amd64|win32|i686/i.test(url)) return 'x86';
+  if (label && /M系列芯片|Apple 芯片|Apple silicon/i.test(label)) return 'arm64';
   return undefined;
 };
 
@@ -78,13 +79,13 @@ const platformAssets = (
     }
     if (assets.length > 0) return assets;
     if (platform.url) {
-      return [{ url: platform.url, label: platform.label ?? fallback.label, arch: inferArchFromUrl(platform.url) }];
+      return [{ url: platform.url, label: platform.label ?? fallback.label, arch: inferAssetArch(platform.url, platform.label) }];
     }
   }
 
   // 早期版本没有 downloads 配置，回退到正文里的安装包链接，沿用链接自身的名称
   return fallback.link
-    ? [{ url: fallback.link.url, label: fallback.link.label, arch: inferArchFromUrl(fallback.link.url) }]
+    ? [{ url: fallback.link.url, label: fallback.link.label, arch: inferAssetArch(fallback.link.url, fallback.link.label) }]
     : [];
 };
 

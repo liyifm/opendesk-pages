@@ -1,0 +1,54 @@
+---
+import { render } from 'astro:content';
+import DownloadCard from './DownloadCard.astro';
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { pageLocale } from '../lib/docs-locale.mjs';
+import type { siteReleases } from '../lib/site-releases';
+
+interface Props {
+  release: Awaited<ReturnType<typeof siteReleases>>[number];
+}
+const { source: note, text, item: downloadItem } = Astro.props.release;
+const locale = pageLocale(Astro.url.pathname);
+const en = locale === 'en';
+const { Content } = await render(text);
+const hasDownloads = Boolean(
+  downloadItem &&
+    (downloadItem.cli ||
+      downloadItem.windows.length > 0 ||
+      downloadItem.harmonyos.length > 0 ||
+      downloadItem.macos.length > 0 ||
+      downloadItem.android.length > 0),
+);
+
+const formatDate = new Intl.DateTimeFormat(locale, {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+const categoryLabels: Record<string, string> = {
+  'nightly-release': en ? 'Nightly' : '每日构建',
+  'stable-release': en ? 'Stable' : '稳定版',
+};
+---
+
+<SiteLayout frontmatter={{ title: text.data.title, description: `${text.data.title} | ${en ? 'OpenDesk release notes' : 'OpenDesk 更新日志'}` }}>
+  <article class="content-page release-article">
+    <p class="release-kicker">
+      <time datetime={note.data.date.toISOString()}>{formatDate.format(note.data.date)}</time>
+      <span>{categoryLabels[note.data.category] ?? note.data.category}</span>
+    </p>
+    <h1>{text.data.title}</h1>
+    {
+      hasDownloads && downloadItem && (
+        <DownloadCard
+          item={downloadItem}
+          variant={note.data.category === 'stable-release' ? 'stable' : 'nightly'}
+          compact
+        />
+      )
+    }
+    <Content />
+  </article>
+</SiteLayout>

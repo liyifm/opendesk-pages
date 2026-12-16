@@ -1,0 +1,204 @@
+---
+navGroup: Plugin development
+sidebar:
+  order: 46
+title: Register tools
+description: "Register Agent Visible Tools in Plugin: Parameter Schema, Permission Declaration, Incremental Results, Cancel Signal, and CLI/GUI Renderer"
+---
+
+Tools will be added to the Agent-visible toolset. Each plugin has an independent Toolset, and the final model-side name is defined by the plugin's `id` and the Tool's `name`. Parameters must use a Zod 4 object schema; ordinary objects, JSON schemas, strings, or objects that only simulate `toJSONSchema` will be rejected when the plugin is activated.
+
+## Naming and Toolset
+
+The `name` passed to `ctx.tools.register()` is local to the plugin. Each plugin has a separate toolset named `plugin-{pluginId}`. The toolset and Plugin Center display the local name. The host registry and model requests use the qualified name to distinguish tools from different plugins.
+
+For example, when the `greeting-tools` plugin registers a local tool named `greet`, the name you see depends on where you look.
+
+| Location | Name |
+| --- | --- |
+| Plugin Center | `greet` |
+| Toolset | `plugin-greeting-tools` |
+| Toolset Internal | `greet` |
+| Host Registry, `tool.definition` | `greeting-tools-greet` |
+| Model request, ToolCall, execution phase Hook | `plugin-greeting-tools-greet` |
+
+Different plugins can register the same local name because they reside in different Toolsets. When both `team-a` and `team-b` plugins register `inspect`, the model-side names become `plugin-team-a-inspect` and `plugin-team-b-inspect`, respectively. Within the same plugin, if two Tool names are normalized to be the same during registration, the second registration will fail, and any registered items created during the plugin activation process will be rolled back.
+
+Plugin IDs and Tool names within the model name should only contain letters, numbers, `_`, and `-`. Continuous characters other than these should be replaced with `-`, and leading or trailing separators should be removed. Therefore, do not rely on spaces, periods, or slashes to distinguish between Tool names.
+
+## ToolDefinition parameter
+
+| field | Type | Required | Explanation |
+| --- | --- | --- | --- |
+| `name` | `string` | Yes | Tool Name, Cannot Be Empty |
+| `description` | `string` | Yes | Nonempty description of what the tool does, shown to the model. |
+| `parameters` | Zod object schema | Yes | Directly used for registration; must support both safeParse and toJSONSchema, and generate object JSON Schema |
+| `agentIds` | `readonly string[]` | No | Expose only to the designated Agent |
+| `serialExecution` | `boolean` | No | Set to true for serial execution, default is false. |
+| `getDeclaredPermissions` | `function` | No | Declare the permissions this invocation needs based on its arguments. |
+| `execute` | `async function` | Yes | Execute Tool |
+| `stop` | `function` | No | Called when the host asks the tool to stop. |
+| `render` | `object` | No | CLI and GUI Custom Renderers |
+
+The SDK’s `tool()` helper takes `args` and converts them to `parameters: z.object(args)`. When calling `ctx.tools.register()` directly, pass the schema in `parameters`.
+
+## execute parameter
+
+`execute(args, context, result)` takes:
+
+| parameters | field | Explanation |
+| --- | --- | --- |
+| `args` | Schema Parsing Result | Tools parameters validated through `parameters` |
+| `context` | `taskId` | Current task ID, may be empty in some taskless scenarios |
+| `context` | `workspace` | The current workspace may be empty. |
+| `context` | `abort` | AbortSignal, used to respond to task termination |
+| `result` | attachResult(chunk) | Add process output |
+| `result` | updateResult(text) | Replace Text Result |
+| `result` | updateResultObject(object) | Update structured results |
+
+`execute` can return `undefined`, `string`, or an object in the form of `output` + `resultObject`. Returning a `string` will become the final text; the `output` in the object is the final text, and `resultObject` is an optional structured result.
+
+## Permission declarations
+
+`getDeclaredPermissions` returns an array of `PermissionRequest`. Each item includes:
+
+| field | Optional values | Explanation |
+| --- | --- | --- |
+| `resourceType` | file、network、skill、plugin、* | Protected resource types |
+| `action` | read、write、execute、access、* | Operations |
+| `resourcePath` | string | Actual path, URL, Skill name, or plugin ID, not generic placeholder values. |
+
+## Tool Rendering
+
+`render.gui` takes `ToolRenderContext` and returns content in `text`, `code`, or `keyValue`; `render.cli` additionally takes `width` and returns `string[]`. Rendering failure will fallback to default display but won't change the Tool's execution result.
+
+ToolRenderContext Field:
+
+| field | Type | Explanation |
+| --- | --- | --- |
+| `tool` | `string` | Model side final Tool name; the plugin Tool package includes the `plugin-{pluginId}-` prefix |
+| `callId` | `string` | This call ID |
+| `status` | pending、running、success、error | Call Status |
+| `args` | `unknown` | Calling Parameters |
+| `result` | `string` | Optional text result |
+| `resultObject` | `object` | Optional structured results |
+| `width` | `number` | Terminal width available only with CLI renderer |
+
+GUI Return Value:
+
+~~~js
+{ type: 'text', text: 'plain text' }
+{ type: 'code', code: '{"ok":true}', language: 'json' }
+{ type: 'keyValue', items: [{ label: 'Status', value: 'Ready' }] }
+~~~
+
+## Tool example using the SDK
+
+~~~js
+import { definePlugin, tool } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+  id: 'greeting-tools',
+  capabilities: ['tool'],
+  setup(ctx) {
+    return ctx.tools.register(tool({
+      name: 'greet',
+      description: 'Generate a greeting for one person',
+      args: {
+        name: tool.schema.string().min(1).describe('Person to greet')
+      },
+      getDeclaredPermissions(args, context) {
+        return [];
+      },
+      async execute(args, context, result) {
+        result.attachResult('Preparing greeting');
+        if (context.abort.aborted) {
+          return { output: 'Cancelled' };
+        }
+        return {
+          output: 'Hello, ' + args.name + '!',
+          resultObject: { greeted: args.name }
+        };
+      },
+      render: {
+        gui({ status, resultObject }) {
+          return {
+            type: 'keyValue',
+            items: [
+              { label: 'Status', value: status },
+              { label: 'Name', value: String(resultObject?.greeted || '') }
+            ]
+          };
+        },
+        cli({ status, result, width }) {
+          return ['[' + status + '] ' + (result || '') + ' (width=' + width + ')'];
+        }
+      }
+    }));
+  }
+});
+~~~
+
+## Example Tool without SDK Dependency
+
+Without the SDK Tool, Zod 4 is still required. `zod` is a host-mapped dependency: it will prioritize using the version included in the plugin if available, otherwise, it will fall back to the OpenDesk built-in version. When installed via ZIP/TGZ, no separate plugin-local copy will be created for it.
+
+~~~json
+{
+  "name": "greeting-tools",
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": {
+    "zod": "^4.2.1"
+  }
+}
+~~~
+
+~~~js
+import { z } from 'zod';
+
+export default {
+  id: 'greeting-tools',
+  capabilities: ['tool'],
+  setup(ctx) {
+    return ctx.tools.register({
+      name: 'greet',
+      description: 'Generate a greeting for one person',
+      parameters: z.object({
+        name: z.string().min(1).describe('Person to greet')
+      }),
+      getDeclaredPermissions(args, context) {
+        return [];
+      },
+      async execute(args, context, result) {
+        result.attachResult('Preparing greeting');
+        if (context.abort.aborted) {
+          return { output: 'Cancelled' };
+        }
+        return {
+          output: 'Hello, ' + args.name + '!',
+          resultObject: { greeted: args.name }
+        };
+      },
+      render: {
+        gui({ status, resultObject }) {
+          return {
+            type: 'keyValue',
+            items: [
+              { label: 'Status', value: status },
+              { label: 'Name', value: String(resultObject?.greeted || '') }
+            ]
+          };
+        },
+        cli({ status, result, width }) {
+          return ['[' + status + '] ' + (result || '') + ' (width=' + width + ')'];
+        }
+      }
+    });
+  }
+};
+~~~
+
+## Reference Implementation
+
+The built-in [`hm-compat`](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/hm-compat) plugin demonstrates both Hook and Tool capabilities: it registers the `checkHarmonySupport` skill for querying HarmonyOS compatibility dependencies, and injects adaptation notes for the HarmonyOS environment through Hook when the skill is loaded. You can directly refer to the source code for reading.

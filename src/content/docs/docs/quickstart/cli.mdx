@@ -117,13 +117,13 @@ $ opendesk
 
 <a id="share-config"></a>
 ### 1.5 与你的朋友分享配置
-OpenDesk 支持一键快速导出口令，通过输入 `/quickpass config base`即可将你当前使用的API地址，API Key和当前配置的模型等一同导出为一个可复制的口令。
+输入 `/quickpass config base` 可导出 API 地址、API Key 和模型设置。拿到口令的人可以还原并使用其中的密钥。请勿在截图或公开消息中展示口令。
 
-![quickpass](../../../../assets/images/quickstart/quickpass.jpg)
+下面仅展示格式。导入自己的配置时，将实际导出的完整口令粘贴到 OpenDesk 聊天框，按回车即可。
 
-> 口令形如 [[Opendesk 基础设置口令 -- eyJkZWZhdWx0X21vZGVsIjoiZ2x.....5XbQw]]，其中的长串字符是对配置的JSON进行base64编码的结果
-
-在你的朋友的 OpenDesk 中，直接在聊天框输入口令回车，即可快速应用该配置。
+```text
+[[Opendesk 基础设置口令 -- <配置内容已省略>]]
+```
 
 <a id="upgrade"></a>
 ### 1.6 版本升级

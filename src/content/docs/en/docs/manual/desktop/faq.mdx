@@ -1,0 +1,102 @@
+---
+navGroup: User manuals
+sidebar:
+  order: 29
+title: Desktop FAQ
+description: Answers to common questions about installation, permissions, tasks, files, and troubleshooting.
+sourceSections:
+  getting-started: ["基础问题"]
+  security-and-privacy: ["安全与隐私"]
+  running-tasks: ["任务执行"]
+  working-with-files: ["文件操作"]
+  working-with-code: ["代码开发"]
+  email-and-calendar: ["邮件与日程"]
+  skills-and-extensions: ["技能与扩展"]
+  performance: ["性能问题"]
+  troubleshooting: ["排查问题"]
+  how-does-opendesk-compare: ["和其他产品对比"]
+  chatgpt: ["vs-chatgpt"]
+  cursor-and-devin: ["vs-cursor--devin"]
+  help-and-updates: ["其他"]
+---
+
+## Getting started
+
+**What is OpenDesk?** OpenDesk is an open-source desktop assistant incubated in the OpenHarmony community. You can ask it to carry out work on your computer, including editing files and running commands.
+
+**What does it cost?** OpenDesk itself is free and does not require a subscription. You supply the model service.
+
+**Where can I install it?** [Download Desktop](/en/download/) for HarmonyOS, macOS, or Windows. You need a supported device and a connection to your model service. Desktop includes its runtime. For the [CLI](/en/docs/quickstart/cli/), install Node.js first.
+
+**How do I change providers?** Reopen the setup wizard from Settings or enter `/config` in the CLI. See [Model configuration](/en/docs/introduction/config/) for the endpoint, protocol, API key, model ID, and system proxy settings.
+
+## Security and privacy
+
+**Where do file operations happen?** OpenDesk reads and changes files on your device. When choosing which files to attach to a task, take into account the model service and tools you have configured.
+
+**Can it delete or overwrite a file?** Desktop asks for confirmation before risky operations such as deletion or overwriting. Read the path and action in the confirmation card before approving.
+
+**How can I review what happened?** You can inspect the source code and trace sensitive operations in the execution log. Back up important files, review the logs periodically, and keep passwords and API keys out of the files you give to a task.
+
+## Running tasks
+
+**How does OpenDesk handle a request?** It interprets the request, identifies the goal, breaks it down, and works through the steps. Common tasks include organizing files, coding, analyzing data, handling email, managing a calendar, finding information, and automating a browser.
+
+**What if a step fails?** OpenDesk looks for the cause and tries to recover. If it cannot finish, it tells you where it stopped.
+
+**How long does a task take?** A simple task can take a few seconds. More involved work often takes one to five minutes, depending on the model, files, and tools involved. You can start other tasks while one runs.
+
+## Working with files
+
+**Which files can it handle?** Examples include source code such as JS, TS, and Python, documents such as Markdown, TXT, DOC, and DOCX, data such as CSV, JSON, and XML, and configuration files such as INI and environment files. For images, PDFs, and video, the operation may use a built-in reader, a dedicated tool, or a script.
+
+**Where does it work?** Click the workspace path above the message box to select a folder when starting the task. If you skip this step, OpenDesk uses the default workspace. This directory defines the normal scope for file operations. Desktop can ask for permission when an operation needs access outside it.
+
+## Working with code
+
+**What can I ask it to do?** Generate or complete code, refactor a module, fix a bug, or add comments and documentation. It can inspect project structure, trace dependencies, find definitions, and explain the architecture.
+
+**Can it run commands?** Yes. For example, ask it to install dependencies, build the project, or run tests. When requesting code, include the project's conventions and any required checks so you can verify the result.
+
+## Email and calendar
+
+**Can I work with email?** The email skill supports several mail protocols and can read, search, reply to, flag, star, and delete messages. You can edit a draft reply before confirming that it should be sent.
+
+**Can I manage meetings and reminders?** Use the calendar skill to view, add, edit, or remove events and meetings. You can also set a one-time or recurring reminder.
+
+## Skills and extensions
+
+**Which skills are available?** The manual describes more than 17 skills, including email, calendar, notes, browsing, knowledge bases, devices, personas, search, coding instruction, shared to-do lists, messaging channels, and MCP services. See [Desktop skills](/en/docs/manual/desktop/skills/).
+
+**How do I use or add a skill?** Usually you can describe the task and OpenDesk selects the skill. To add one, open skill management, install the skill, and configure its parameters.
+
+**Can I use it from a messaging app?** Messaging channels connect OpenDesk to services including Weixin, Feishu, and WhatsApp. See [Connect a messaging channel](/en/docs/introduction/im/).
+
+## Performance
+
+**Why is my task slow?** Check the network connection, narrow the set of files, or break complex work into smaller tasks. Model calls and file operations account for much of the work; resource use depends on what the task does.
+
+**How can I get better results?** State the desired result, give the necessary background, and run independent tasks in parallel. Check which tools and skills are available before asking for work that depends on them.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| OpenDesk cannot read a file | Check the spelling, confirm the file exists in the intended working directory, and check permissions. |
+| A command fails | Verify the command name, permissions, and required tools or environment settings. |
+| A web page will not open | Check the connection and URL. Try another site to see whether access is restricted to that particular site. |
+| An answer misses your intent | Provide the missing context, describe the specific result you want, and retry. |
+
+## How does OpenDesk compare?
+
+### ChatGPT
+
+The comparison in this manual focuses on using OpenDesk as an open-source agent on your computer. File operations and shell commands are part of the desktop workflow. ChatGPT is a commercial product. The tools available in a particular chat depend on its configuration.
+
+### Cursor and Devin
+
+The manual describes Cursor and Devin as commercial tools focused on software development. OpenDesk covers everyday office work as well as coding and lets you install skills to extend what the agent can do.
+
+## Help and updates
+
+See the [best practices](/en/docs/manual/desktop/best-practices/) and [worked examples](/en/docs/manual/desktop/use-cases/), or ask in the OpenHarmony community forum. The community maintains OpenDesk. Follow the project repository for releases, contributions, issues, and feature requests.

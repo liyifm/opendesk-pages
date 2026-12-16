@@ -1,0 +1,303 @@
+---
+navGroup: Plugin development
+sidebar:
+  order: 51
+title: Add browser hints
+description: "Using ctx.browser.hint.register to inject text prompts and interactive actions for specific websites using use-browser."
+---
+
+import VersionNote from '../../../../../../components/VersionNote.astro';
+
+The Browser capability allows plugins to inject page hints for specific websites using the built-in browser (`use-browser` skill). These hints appear at the top of the page snapshot, serving as a notification to the Agent about the additional constraints of this website, or revealing page actions that can be completed in one step.
+
+Typical applications:
+
+- Compress multi-step processes such as “enter keywords → click the search button” into a single action, thereby reducing the number of trips required for agents to perform snapshots.
+- Declare constraints specific to the site (for example, specifying that certain searches only return results related to English keywords). This helps the Agent understand these constraints before proceeding with any operations.
+- Additional semantic descriptions for factors such as login status, regional restrictions, and pagination rules.
+
+## Register for the API
+
+~~~js
+ctx.browser.hint.register(pattern, generator);
+~~~
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `pattern` | `string \| RegExp` | Page address matching mode. Does not include the protocol part. Supports three formats: prefix, wildcard, and regular expression. See below for details. |
+| `generator` | `function` | Hint generator. The signature is `(context: BrowserContext) => BrowserHint[] \| Promise<BrowserHint[]>` |
+
+The method returns a `PluginRegistration`. A plugin can register multiple patterns. If several plugins match the page, OpenDesk merges their hints in plugin activation order.
+
+Before comparison, both the pattern and the page address are stripped of any protocol prefixes (`https://`, `//`) as well as any unnecessary `/` characters at the end. Therefore, `https://www.bing.com`, `//www.bing.com`, and `www.bing.com` are considered equivalent. If the pattern becomes an empty string after normalization, registration will fail, and not all pages will be matched.
+
+The address pattern supports three different formats:
+
+<VersionNote since="0.3.6">Wildcards and regular expression matching:</VersionNote>
+
+- **String without a wildcard.** Prefix matching requires a boundary at `/`, `?`, `#`, or the end of the address. For example, `www.bing.com` matches `www.bing.com/search?q=x` but not `www.bing.com.evil.com`.
+- **Wildcard string.** The pattern matches the entire address path, excluding the query and fragment. A single `*` matches within one segment and cannot cross `/`. A double `**` can span any number of segments. In the middle of a pattern, `/**/` also matches zero segments. Examples include `www.example.com/repo/*/issues` and `*.example.com/docs/**`.
+- **Regular expression.** OpenDesk matches against the address without its protocol, including the query. For example, use `/^www\.example\.com\/wiki(\/.*)?$/`. The host strips the `g` and `y` flags so that `lastIndex` does not carry over between snapshots.
+
+Invalid patterns (such as empty strings or types that are not supported) will immediately throw the error `plugin.browser_hint_url_prefix_invalid` during registration, causing the plugin to fail to be activated, rather than being detected at the snapshot stage.
+
+## BrowserContext
+
+The unique input parameter of the generator is constructed by the host during snapshot generation. It is read-only on the plugin side.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `url` | `string` | The full address, including the protocol. For example, `https://www.bing.com/search?q=x`. |
+| `domain` | `string` | Domain name, such as `www.bing.com` |
+| `address` | `string` | The address after the protocol is removed, which serves as the target of the address matching pattern. |
+| `title` | `string` | Page Title |
+| `dom` | `function` | `() => Promise<string>`, Reads the original DOM of the page (`documentElement.outerHTML`) |
+
+OpenDesk fetches the DOM only when the generator calls `dom()`. A generator that only needs the URL adds no page communication. Repeated calls within a snapshot share the same result.
+
+## Types of Hints
+
+### TextHint
+
+A description or constraint related to the agent.
+
+~~~js
+import { textHint } from '@bitclub.ai/opendesk-plugin-sdk';
+
+textHint('This site only returns useful results for English queries.');
+~~~
+
+Constructing objects directly without relying on SDKs:
+
+~~~js
+{ kind: 'text', content: 'This site only returns useful results for English queries.' }
+~~~
+
+The `content` field must be a non-empty string.
+
+### ActionHint
+
+Expose an action that can be performed within a page to the Agent. The Agent calls this action using the “trigger” tool in the browser. The host will evaluate the `functionStr` as a function object and execute it in the form of `fn(args)`.
+
+~~~js
+import { actionHint } from '@bitclub.ai/opendesk-plugin-sdk';
+
+actionHint(
+  'Search',
+  'Search the site: enter the keyword and submit to open the results page.',
+  { keyword: 'Search keyword' },
+  '(args) => { document.querySelector("#q").value = args.keyword; document.querySelector("#go").click(); }'
+);
+~~~
+
+Constructing objects directly without relying on SDKs:
+
+~~~js
+{
+  kind: 'action',
+  name: 'Search',
+  description: 'Search the site by entering the keyword and submitting the form',
+  args: { keyword: 'Search keyword' },
+  functionStr: '(args) => { /* ... */ }'
+}
+~~~
+
+| Field | Type | Required fields | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | Yes | Action name must match the pattern `^[a-zA-Z][a-zA-Z0-9._-]*$`. Agents use this value as the `action` parameter in triggers. |
+| `description` | `string` | Yes | Instructions on when to use the agent’s actions. |
+| `args` | `object` | No | Mapping between parameter names and descriptions. The Agent uses this information to build the `args` object passed to `trigger`. |
+| `functionStr` | `string` | Yes | JavaScript source that evaluates to a function in the page |
+
+Conventions for `functionStr`:
+
+- The evaluation result must be a function; otherwise, an error will be reported during execution.
+- Receives a parameter object, with key names matching those declared in `args`.
+- It can be an asynchronous function. The host will use the `await` operator to retrieve its return value.
+- The return value is sent back to the Agent in JSON format. Therefore, it should only contain data that can be serialized.
+- If the function throws, `trigger` returns a failure. The agent can then use `type` and `click` as usual.
+
+## The presentation in the snapshot
+
+Matching hints appear at the top of the snapshot, grouped by type.
+
+~~~text
+## Browser Hints
+
+### Text Hints
+
+- This site only returns useful results for English queries.
+
+### Action Hints
+
+Actions are only available in this page and should be invoked by the 'trigger' tool.
+
+- Search(keyword): Search the site: enter the keyword and submit to open the results page.
+  - keyword: Search keyword
+
+- Page URL: https://www.bing.com/
+- Page Title: Search - Microsoft Bing
+- Viewport: 1280x800
+
+[Accessibility Snapshot]
+...
+~~~
+
+When a certain type of prompt does not exist, the corresponding section title will also not be displayed. When the page does not trigger any prompts at all, the snapshot is exactly the same as when the plugin is not installed.
+
+Matching hints appear whenever a snapshot is requested in one of these ways:
+
+- The agent calls the `snapshot` tool.
+- Agents call control-related methods such as `click`, `navigate`, `type`, and `tabs`, with the parameter `snapshot: true` being passed along.
+- Users can manually execute the “Export Snapshot” function in the browser tab or browser application associated with the task.
+
+OpenDesk regenerates hints for each snapshot, so navigation and plugin reloads do not leave stale actions behind.
+
+## How does an agent trigger an action?
+
+Agents use the `trigger` tool in the browser for execution:
+
+~~~text
+trigger({ action: "Search", args: { keyword: "OpenHarmony" }, snapshot: true })
+~~~
+
+| Parameters | Description |
+| --- | --- |
+| `action` | Action name, from the list of Action Hints in the snapshot. |
+| `args` | Parameter object. The parameter names match those specified in the action descriptions. |
+| `tabId` | Optional. It can be triggered on a specified tab page (the tab page will be switched to first). By default, it refers to the currently active tab page. |
+| `snapshot` | Optional. Whether to automatically take a snapshot after triggering the action. |
+
+These actions are available only on the appropriate pages. When the agent attempts to request an action that does not exist on the current page, the tool will return an error message, along with a list of actions available on that page.
+
+## Complete example
+
+This plugin adds a hint to use English search terms on Bing and registers a search action. The action uses the prototype’s value setter to update the search field and dispatches input events. To submit, it tries the search button first, falls back to submitting the form, and finally tries the Enter key.
+
+~~~js
+import { actionHint, definePlugin, textHint } from '@bitclub.ai/opendesk-plugin-sdk';
+
+function makeSearchFunction(inputSelectors, buttonSelectors) {
+  return `async (args) => {
+    const keyword = args && typeof args.keyword === 'string' ? args.keyword.trim() : '';
+    if (!keyword) throw new Error('keyword is required');
+
+    const pick = (selectors) => {
+        for (const selector of selectors) {
+            for (const element of document.querySelectorAll(selector)) {
+                const rect = element.getBoundingClientRect();
+                if (rect.width > 0 && rect.height > 0 && !element.disabled) return element;
+            }
+        }
+        return null;
+    };
+
+    const input = pick(${JSON.stringify(inputSelectors)});
+    if (!input) throw new Error('search input not found on this page');
+
+    input.focus();
+    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value');
+    if (setter && setter.set) setter.set.call(input, keyword);
+    else input.value = keyword;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 120));
+
+    const button = pick(${JSON.stringify(buttonSelectors)});
+    if (button) {
+        button.click();
+        return { keyword, submittedBy: 'button' };
+    }
+    if (input.form) {
+        input.form.requestSubmit ? input.form.requestSubmit() : input.form.submit();
+        return { keyword, submittedBy: 'form' };
+    }
+    for (const type of ['keydown', 'keypress', 'keyup']) {
+        input.dispatchEvent(
+            new KeyboardEvent(type, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true })
+        );
+    }
+    return { keyword, submittedBy: 'enter' };
+}`;
+}
+
+const BING_SEARCH = actionHint(
+  'Search',
+  'Search Bing: enter a keyword and submit to open the results page.',
+  { keyword: 'Search keyword (English)' },
+  makeSearchFunction(
+    ['#sb_form_q', 'textarea[name="q"]', 'input[name="q"]'],
+    ['#sb_form_go', 'label#search_icon', 'button[type="submit"]']
+  )
+);
+
+const BING_ENGLISH_ONLY = textHint(
+  'This Bing instance only returns useful results for English queries. Always translate keywords into English before searching.'
+);
+
+export default definePlugin({
+  id: 'site-hints',
+  capabilities: ['browser'],
+  setup(ctx) {
+    ctx.browser.hint.register('www.bing.com', () => [BING_ENGLISH_ONLY, BING_SEARCH]);
+    ctx.browser.hint.register('cn.bing.com', () => [BING_ENGLISH_ONLY, BING_SEARCH]);
+    // Wildcards: * matches single segments, ** matches multiple segments. The entire path is matched. Queries and hashes are not considered during matching.
+    ctx.browser.hint.register('*.bing.com/images/*', () => [
+      textHint('Image search results are ranked by relevance, not recency.')
+    ]);
+    // Regular expression: Perform regular expression matching on the complete address (including the query) after removing the protocol information.
+    ctx.browser.hint.register(/^www\.bing\.com\/maps(\/.*)?$/, () => [
+      textHint('Prefer the dedicated trigger action over manual click steps on map pages.')
+    ]);
+  }
+});
+~~~
+
+To implement the same plugin without the SDK, omit `definePlugin`, export the object directly, and construct the hints as object literals. The process for registering the API remains exactly the same.
+
+## Decisions are made based on the content of the page.
+
+Generators can be asynchronous, and they read the DOM as needed.
+
+~~~js
+ctx.browser.hint.register('example.com', async (context) => {
+  const dom = await context.dom();
+  if (!dom.includes('data-paywall')) return [];
+  return [textHint('This article is behind a paywall; ask the user before attempting to bypass it.')];
+});
+~~~
+
+Returning an empty array indicates that no prompts will be provided this time.
+
+## Error isolation
+
+Browser Hints are additional information that does not affect the snapshot itself.
+
+- When the generator encounters errors, returns non-array results, or returns structures that are invalid, the host will record a `plugin.browser_hint_failed` diagnostic message and skip over that generator.
+- The snapshot body and hints from other plugins are still included.
+- Diagnostics can be viewed in the plugin details on the plugin center or through the CLI command `plugins status`.
+
+The compilation of the address pattern occurs during the registration phase, which is different from the snapshot period mentioned above: an invalid pattern will directly cause the plugin to fail to activate (see "Registration API"), ensuring that errors do not occur repeatedly with each snapshot.
+
+Structure validation rules: `kind` must be either `text` or `action`; the `content` of TextHint cannot be empty. The `name` of ActionHint must be valid, while `description` and `functionStr` cannot be empty. Additionally, `args` should represent a mapping from strings to strings.
+
+## Capability statements and lifecycle
+
+The `capabilities` field in the manifest or entry point must include `browser`. Otherwise, `ctx.browser.hint.register` will throw an error with the message `plugin.capability_not_declared:browser`, causing the activation of the plugin to fail.
+
+~~~json
+{
+  "schemaVersion": 1,
+  "id": "site-hints",
+  "displayName": "Site Hints",
+  "entry": "./index.mjs",
+  "apiVersion": 1,
+  "capabilities": ["browser"]
+}
+~~~
+
+The Browser does not have a corresponding manifest resource declaration for its capabilities. It can only be dynamically registered in `setup(ctx)`. When a plugin is disabled, uninstalled, or reloaded, the registration information associated with it will be released along with the plugin. Subsequent snapshots no longer include this information. The plugin details in the plugin center will list all the address patterns that the plugin has registered.
+
+## Reference implementation
+
+The built-in [`browserboost`](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/browserboost) plugin is a practical example of using browser hints. By registering text hints and quick actions based on site categories (finance / media / search / shopping), it can be directly studied by referring to the source code.

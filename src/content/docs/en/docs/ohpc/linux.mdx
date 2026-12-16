@@ -1,0 +1,65 @@
+---
+navGroup: HarmonyOS PC
+sidebar:
+  order: 21
+title: Run Linux tools on a HarmonyOS PC with the Fusion Development Engine
+description: "OpenDesk Documentation Center"
+---
+
+On a HarmonyOS PC, OpenDesk can run tools that HarmonyOS does not support natively in the Fusion Development Engine’s Arm64 Linux VM. OpenDesk runs a gateway on the HarmonyOS host. A headless node in the VM connects to the gateway so the agent can execute commands in either environment.
+
+## What is the Fusion Development Engine?
+
+[Fusion Development Engine](https://appgallery.huawei.com/app/detail?id=com.huawei.developer.rgm.images_openeuler22.03&channelId=SHARE&source=appshare) is a free virtual machine tool developed by Huawei for HarmonyOS PC. This software package includes an openEuler virtual machine image (currently, it only supports this image). Users can enter the openEuler system command line within the HarmonyOS PC to execute Linux commands.
+
+![](../../../../../assets/images/openharmony/fuse_engine.jpg)
+
+*The original HarmonyOS PC capture shows the Chinese interface. Select the Fusion Development Engine in AppGallery.*
+
+After installation from the app market, you can start the *Fusion Development Engine* by finding it in the application menu, or you can enter the openEuler Shell by creating a new tab in the system terminal application and selecting openEuler. Both methods will take you to the same Shell.
+
+![](../../../../../assets/images/openharmony/hishell_openeuler.jpg)
+
+*The original HarmonyOS PC capture shows the Chinese interface. Choose openEuler when opening a terminal tab.*
+
+## Open the Gateway Service in OpenDesk
+
+If you need to connect to the Fusion Development Engine to execute tasks, you must manually configure OpenDesk to have the gateway listen on all addresses. If you are using OpenDesk CLI, you need to input `/config` to enter the gateway settings, and then switch the listening address to `0.0.0.0`, which means it will accept requests from all sources.
+
+![](../../../../../assets/images/en/gateway/cli_gateway.png)
+
+In the OpenDesk desktop version, click the settings button in the lower left corner, then click General Settings to find the Gateway Settings interface, as shown in the following figure.
+
+![](../../../../../assets/images/en/gateway/gui_gateway.png)
+
+## Start the OpenDesk node in the Fusion Development Engine
+
+First, let's take a look at the IP addresses of the hosts in the integrated development engine's internal network topology:
+
+```
+ifconfig | grep "inet "
+```
+
+After this, you will see the IP address of the virtual machine, for example, if the virtual machine's IP is `172.16.105.2`, then the HarmonyOS host's IP is `172.16.105.1`.
+
+Next, we download and run the headless node service provided by OpenDesk.
+
+```
+# 1. Download the headless Node script for OpenDesk
+curl -o node_headless.py https://raw.gitcode.com/openharmony-robot/OpenDesk/raw/main/docs/examples/node/node_headless.py
+python3 node_headless.py --host 172.16.105.1 --port 19010 --shell-autorun install
+```
+
+The message `Node process started in background` confirms that the process started successfully.
+
+## Using or Switching Nodes in OpenDesk
+
+Once the node starts, open the node selector in the OpenDesk message box. Both execution targets remain available. Choose **Headless Node** to run tasks in the Linux VM first. Choose **Local** to run them on HarmonyOS first and use the VM only when the task cannot continue on the host.
+
+![OpenDesk execution target menu showing Local and Headless Node](../../../../../assets/images/en/gateway/switch_node-illustration.png)
+
+*English illustration. Select **Headless Node** to prefer the Linux VM for this task.*
+
+![OpenDesk shell result showing the headless node running a Python script to create a presentation](../../../../../assets/images/en/gateway/node_shell-illustration.png)
+
+*English illustration. The node label above the Python command identifies where the presentation was generated.*

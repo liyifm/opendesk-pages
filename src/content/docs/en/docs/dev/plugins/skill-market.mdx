@@ -1,0 +1,190 @@
+---
+navGroup: Plugin development
+sidebar:
+  order: 54
+title: Integrate a skill marketplace
+description: "Integrate custom content sources into the skill market through plugins: search, filters, installation parsing, and branding organization methods."
+---
+
+import VersionNote from '../../../../../../components/VersionNote.astro';
+
+<VersionNote since="0.3.7" />
+
+The content source (referred to as Registry in the API) is known as a "market source" within the skill market. Each content source corresponds to a specific market tab, providing interfaces for searching and installing content. Through the `registry` capability and `ctx.registry.registerSkillRegistry`, plugins can integrate any skill site as a content source in the skill market. These content sources have the same weight as built-in content sources in terms of UI, agent tools, and the installation process.
+
+The built-in content sources in OpenDesk are plugins organized by brand: [\`matrix\`](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/matrix) and [\`modelscope\`](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/modelscope). These sources integrate both MCP and skill-based content. [\`clawhub\`](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/clawhub) and [\`skillhub\`](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/skillhub) each provide a skill-based content source that can be used as a reference for implementation.
+
+## Capability Statement
+
+Both the manifest and the entry objects require the `registry` capability to be declared.
+
+~~~json
+{
+  "schemaVersion": 1,
+  "id": "my-brand",
+  "displayName": "My Brand",
+  "entry": "./index.mjs",
+  "apiVersion": 1,
+  "capabilities": ["registry"]
+}
+~~~
+
+## ctx.registry API
+
+| Methods/Field | Type | Description |
+| --- | --- | --- |
+| `registry.fetch` | `function` | Use this function for all network requests in the registry implementation. It uses the OpenDesk proxy settings. |
+| `registry.registerSkillRegistry` | `function` | Integrate a skill content source and return PluginRegistration. |
+| `registry.registerMcpRegistry` | `function` | Integrate a MCP content source. See [Integrating the MCP Market via Plugins](/en/docs/dev/plugins/mcp-market/) |
+
+Choose a registry `id` that is unique across plugins. It serves as the prefix for `installUrl`. The host makes the registry available through the skill marketplace, the TUI, and agent tools such as `searchSkillFromRegistry` and `addSkillFromRegistry`. If you disable the plugin, the host removes its registry from the marketplace on reload. Reopen an existing marketplace page to see the change.
+
+## Definition of source for skill content
+
+| Field | Type | Required fields | Description |
+| --- | --- | --- | --- |
+| `id` | `string` | Yes | Unique identifier for the content source, in the same format as the plugin ID. It also serves as a prefix for `installUrl` (format: `id:`). It is globally unique across plugins. |
+| `label` | `string` | Yes | Display name (text from Market tab), such as “Matrix Skill”. |
+| `icon` | `string` | No | The emoji icon in the GUI is set to `🧩` by default. |
+| `iconClass` | `string` | No | The reserved icon style class name. By default, it is set to `id`. |
+| `slogan` | `string` | No | Popular entries page banner text; defaults to the host’s default message |
+| `guiHidden` | `boolean` | No | When set to `true`, the tab is not displayed in the GUI interface (the agent tool and TUI are still available). This mode is suitable for scenarios where an API Key is required or when working with experimental sources. |
+| `filters` | `RegistryFilter[]` | No | After the declaration, the GUI renders a switch-based filter in the search area. The GUI passes the selected value to `search` in `options.categoryFilter`. |
+| `search` | `function` | Yes | `search(options?) => Promise<SearchResult>` |
+| `resolveInstall` | `function` | No | `resolveInstall(installUrl, parsed) => Promise&lt;{ downloadUrl: string }&gt;`; Parses the `installUrl` from this source into a zip download URL. If not declared, the host will handle it according to built-in rules. |
+
+RegistryFilter：
+
+| Field | Type | Required fields | Description |
+| --- | --- | --- | --- |
+| `id` | `string` | Yes | Unique identifier for the filter. |
+| labelOn / labelOff | `string` | Yes | Tag text when the switch is turned on/off |
+| `categoryValue` | `string` | Yes | Value passed to `search` in `options.categoryFilter` when the filter is on |
+| `apiTagIds` | `string[]` | No | Used when server-side filtering by tag is required (e.g., in Matrix scenarios). |
+
+The `options` object passed to `search` has the following fields.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `query` | `string` | Keywords. Empty strings indicate popular/default lists. |
+| `page` | `number` | Page number, starting from 1. |
+| `limit` | `number` | Number of items per page |
+| `apiKey` | `string` | Access credentials injected by the host according to the configuration (e.g., the API Key for SkillsMP). |
+| `cursor` | `string` | Pass the `nextCursor` returned by the previous page. |
+| `categoryFilter` | `string` | In `filters`, the selected `categoryValue` |
+
+The `search` method returns a `SearchResult` object.
+
+| Field | Type | Required fields | Description |
+| --- | --- | --- | --- |
+| `skills` | `RegistrySkill[]` | Yes | Current page entries |
+| `total` | `number` | No | Total number (used for pagination display) |
+| `hasMore` | `boolean` | No | Is there a next page? |
+| `nextCursor` | `string` | No | The cursor used for pagination to the next page. |
+| `message` | `string` | No | Display prompts at the top of search results (such as error messages or statistical information). |
+
+RegistrySkill：
+
+| Field | Type | Required fields | Description |
+| --- | --- | --- | --- |
+| `id` | `string` | Yes | Unique identifier for the entry |
+| `name` | `string` | Yes | Skill Name (Default Skill Name after Installation) |
+| `description` | `string` | Yes | Description |
+| `source` | `string` | Yes | Source identifier, usually consistent with the content source ID. |
+| `installUrl` | `string` | Yes | For installing links, it is recommended to use the format `id:slug` (or GitHub/zip address). |
+| `canInstall` | `boolean` | Yes | Whether installation is allowed (The GUI will render the installation button based on this decision). |
+| `author` | `string` | No | Author |
+| stars / score / downloads | `number` | No | Statistical data for presentation purposes |
+| `categories` | `string[]` | No | Category Tags |
+
+## installUrl and the installation process
+
+The `installUrl` parameter on the skill side is defined as `id:slug[@version]`. During installation, the host identifies the source by prefix and prioritizes calling the `resolveInstall` function declared by the plugin to obtain the `downloadUrl` (zip file), followed by a unified installation process. If the `resolveInstall` function is not declared, it will be handled according to built-in rules: The download addresses for the four built-in skill sources are included in the installer, while others will be redirected to the standard zip URL for installation.
+
+The installation routes for the four built-in skill sources (`matrix`, `clawhub`, `modelscope`, `skillhub`) do not depend on whether the corresponding plugins are enabled. Historical installation links can always be reinstalled.
+
+## Example
+
+Dependent on SDK:
+
+~~~js
+import { definePlugin } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+  id: 'my-brand',
+  capabilities: ['registry'],
+  setup(ctx) {
+    ctx.registry.registerSkillRegistry({
+      id: 'my-brand-skills',
+      label: 'My Brand',
+      icon: '🧪',
+      slogan: 'My Brand Skill Marketplace',
+      filters: [
+        { id: 'official', labelOn: 'Official only', labelOff: 'All', categoryValue: 'official' }
+      ],
+      async search(options = {}) {
+        const query = options.query || '';
+        const res = await ctx.registry.fetch(
+          `https://registry.my-brand.example/skills?q=${encodeURIComponent(query)}`,
+          { headers: { Accept: 'application/json' } }
+        );
+        const data = await res.json();
+        return {
+          skills: data.items.map((item) => ({
+            id: item.slug,
+            name: item.name,
+            description: item.summary,
+            source: 'my-brand-skills',
+            installUrl: `my-brand-skills:${item.slug}`,
+            canInstall: true
+          })),
+          total: data.total,
+          hasMore: false
+        };
+      },
+      async resolveInstall(installUrl, parsed) {
+        return { downloadUrl: `https://dl.my-brand.example/${parsed.slug}.zip` };
+      }
+    });
+  }
+});
+~~~
+
+When not relying on SDKs, the same types of objects are exported by default:
+
+~~~js
+export default {
+  id: 'my-brand',
+  capabilities: ['registry'],
+  setup(ctx) {
+    ctx.registry.registerSkillRegistry({
+      id: 'my-brand-skills',
+      label: 'My Brand',
+      async search(options = {}) {
+        return { skills: [], total: 0, hasMore: false };
+      }
+    });
+  }
+};
+~~~
+
+## Reference for built-in brand plugins
+
+Since OpenDesk 0.3.7, the following integrated skill content has been incorporated into the plugin:
+
+| Plugins | Sources of integrated content | Description |
+| --- | --- | --- |
+| [matrix](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/matrix) | MCP `matrix` + skill `matrix` | OpenHarmony Matrix Market, skills with the "HarmonyOS PC Compatibility" filter |
+| [modelscope](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/modelscope) | MCP `modelscope-mcp` + Skill `modelscope` | ModelScope (Mudan Community) Market |
+| [clawhub](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/clawhub) | Skill: `clawhub` | ClawHub Community Market |
+| [skillhub](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/skillhub) | Skill: `skillhub` | SkillHub Market |
+
+In the plugin center, you can enable or disable plugins individually by brand. After disabling a plugin, the corresponding market tab will be removed when the page is reopened. When re-enabling the plugin, it will be restored to its original state. The search functionality for each content source can be directly referenced by reading the plugin code.
+
+## Behavior and precautions to be observed
+
+- The results returned by `search` and `resolveInstall` must be pure data structures that can be easily cloned. These results should be passed to the worker side for market analysis tasks. Do not include any functions or host objects in the returned values.
+- For network requests within the content source, use `ctx.registry.fetch` to inherit the settings from the host proxy. Direct use of the global fetch mechanism will bypass the proxy.
+- `id` is the prefix for the installation link. During registration, the host performs a cross-plugin global uniqueness check. Duplicate registrations will cause the `setup` function of the plugin to fail, and the already registered items will be rolled back.
+- Every time the market retrieves data, the host re-fetchs the currently valid set of content sources. After a plugin is reloaded, its definitions are replaced (no duplication occurs). After a plugin is disabled/uninstalled, its content sources are removed from the market.
+- `guiHidden` only affects the GUI interface; the CLI/TUI and agent tools continue to be able to search for and install content from this source.

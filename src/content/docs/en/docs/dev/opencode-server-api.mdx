@@ -1,0 +1,1116 @@
+---
+navGroup: Platform integration
+sidebar:
+  order: 40
+title: OpenCode server API
+description: "HTTP and SSE reference for OpenDesk’s OpenCode-compatible server, including configuration, sessions, MCP, and permissions."
+---
+
+OpenDesk currently supports a headless HTTP server mode that is compatible with opencode. This mode allows opencode TUI or other compatible clients to connect to OpenDesk’s task, model, permission, MCP, and event systems.
+
+This document describes only those interfaces that are currently implemented in OpenDesk. Interfaces that were available in the original project but not yet implemented in OpenDesk will be marked as “unimplemented” or “placeholder”.
+
+## Launch methods
+
+CLI Sub-commands:
+
+```bash
+opendesk serve --mode opencode --port 4096 --hostname 127.0.0.1
+```
+
+Available parameters:
+
+| Parameters | Default value | Description |
+| --- | --- | --- |
+| `--mode <mode>` | `opencode` | Supports two modes: `opencode` and `acp`. For more information on the `acp` mode, see [Using OpenDesk through the ACP Protocol](/en/docs/dev/acp-server-api/). |
+| `--port <port>` | `4096` | HTTP listening port. |
+| `--hostname <hostname>` | `127.0.0.1` | HTTP listening address. |
+| `--cors <origins>` | Unset | Allowed cross-domain sources, separated by commas. If left empty, `*` is allowed. |
+| `--password <password>` | Environment variables | Enable HTTP Basic Auth. You can also use `OPENCODE_SERVER_PASSWORD`. |
+| `--username <username>` | Environment variables or `opencode` | Basic Auth username. Can also be set using `OPENCODE_SERVER_USERNAME`. |
+
+During startup, the CLI platform, global state information, built-in agents, application registry, and application workers will be initialized. After that, the Hono HTTP server will be launched.
+
+Health checks:
+
+```bash
+curl http://127.0.0.1:4096/global/health
+```
+
+Response:
+
+```json
+{
+    "healthy": true,
+    "version": "0.2.0"
+}
+```
+
+## Authentication
+
+If the password is not set, all requests will be allowed to pass through. In this case, a warning will be printed in the startup log.
+
+If the password is set, all requests that aren’t of the `OPTIONS` type require Basic Auth:
+
+```bash
+curl -u opencode:your-password http://127.0.0.1:4096/global/health
+```
+
+It also supports passing the Basic Auth token using query parameters:
+
+```text
+?auth_token=<base64(username:password)>
+```
+
+Returning a message when authentication fails:
+
+```json
+{
+    "error": "Unauthorized"
+}
+```
+
+The HTTP status code is 401, accompanied by the header `WWW-Authenticate: Basic realm="opendesk"`.
+
+## CORS
+
+Methods allowed by the server:
+
+```text
+GET, POST, PUT, PATCH, DELETE, OPTIONS
+```
+
+Allowed request headers:
+
+```text
+Content-Type, Authorization, x-opencode-directory, x-opencode-sync
+```
+
+Exposed response headers:
+
+```text
+x-opencode-sync, x-next-cursor, link
+```
+
+## Workspace routing
+
+Most instance-level interfaces will parse the current working directory.
+
+Priority:
+
+1. Query parameter `directory`
+2. Request header `x-opencode-directory`
+3. The currently valid workspace on the platform
+4. `process.cwd()` serves as a fallback mechanism.
+
+OpenDesk URL-decodes `directory` before passing it to `path.resolve()`.
+
+The workspace ID and file system directory are separated. OpenDesk will read:
+
+1. Query parameter `workspace`
+2. Request header `x-opencode-workspace`
+
+This value is transmitted to the session information as part of the opencode workspace ID, but it does not participate in the path resolution process.
+
+Example:
+
+```bash
+curl 'http://127.0.0.1:4096/path?directory=/repo/demo&workspace=wrk_123'
+```
+
+## ID Mapping
+
+In OpenDesk, internal task IDs are denoted with the prefix “task_”, while session IDs are denoted with the prefix “ses_”. The server routing mechanism allows for automatic conversion between these prefixes.
+
+| External ID | Internal ID |
+| --- | --- |
+| `ses_abc` | `task_abc` |
+| `task_abc` | `task_abc` |
+
+Other ID prefixes:
+
+| Prefixes | Uses |
+| --- | --- |
+| `msg_` | message |
+| `prt_` | message part |
+| `evt_` | event |
+| `per_` | permission request |
+| `que_` | question request |
+
+## Invalid format
+
+Common errors usually return:
+
+```json
+{
+    "error": "message"
+}
+```
+
+Some OpenCode-compatible interfaces return error objects in OpenCode format. For example:
+
+```json
+{
+    "_tag": "PermissionNotFoundError",
+    "requestID": "per_missing",
+    "message": "Permission request not found: per_missing"
+}
+```
+
+## SSE Events
+
+OpenDesk currently supports two types of SSE event streams:
+
+| Path | Description |
+| --- | --- |
+| `GET /event` | Instance event flow. |
+| `GET /global/event` | The global event stream is the primary connection point for opencode TUI protocols. |
+
+Both endpoints use the SSE event name “message”.
+
+After the connection is established, send the `server.connected` message immediately. Subsequently, send the `server.heartbeat` message every 10 seconds.
+
+The data for `/event` is of type `BusEvent`.
+
+```json
+{
+    "id": "evt_connected_lx...",
+    "type": "server.connected",
+    "properties": {}
+}
+```
+
+The data for `/global/event` is of type `GlobalBusEvent`.
+
+```json
+{
+    "directory": "/repo/demo",
+    "project": "proj_demo",
+    "payload": {
+        "id": "evt_connected_lx...",
+        "type": "server.connected",
+        "properties": {}
+    }
+}
+```
+
+Common types of events include:
+
+| Types | Triggering scenarios |
+| --- | --- |
+| `server.connected` | SSE connection established. |
+| `server.heartbeat` | Heartbeat. |
+| `session.created` | Create a session. |
+| `session.deleted` | Delete the session. |
+| `session.status` | Changes in the session status: busy/idle. |
+| `session.aborted` | Aborting the session. |
+| `message.updated` | The metadata for the message has changed. |
+| `message.part.updated` | Streaming part updated. |
+| `permission.asked` | Permission confirmation is required for tool invocation. |
+| `permission.replied` | Permission request has been responded to. |
+| `question.asked` | Agents need users to answer questions. |
+| `question.replied` | The question has been answered. |
+| `question.rejected` | The request was denied. |
+| `server.instance.disposed` | Call dispose. |
+
+## Global interface
+
+### GET /global/health
+
+Returns information on the health status and version of the server.
+
+```json
+{
+    "healthy": true,
+    "version": "0.2.0"
+}
+```
+
+### GET /global/event
+
+Global SSE event flow. For details on the format, see “SSE Events”.
+
+### GET /global/config
+
+Returns the compatible configuration for opencode, equivalent to `GET /config`.
+
+Response example:
+
+```json
+{
+    "model": "openai/gpt4o",
+    "provider": {
+        "openai": {
+            "api": "openai",
+            "options": {
+                "apiKey": "sk-...",
+                "baseURL": "https://api.openai.com/v1",
+                "noProxy": false
+            }
+        }
+    },
+    "permission": {
+        "read": "allow"
+    }
+}
+```
+
+### PATCH /global/config
+
+Updating the configuration is logically equivalent to making a `PATCH /config` request.
+
+Two types of payloads are supported:
+
+```json
+{
+    "model": "openai/gpt4o",
+    "provider": {
+        "openai": {
+            "options": {
+                "apiKey": "sk-...",
+                "baseURL": "https://api.openai.com/v1",
+                "noProxy": false
+            },
+            "enabled": false
+        }
+    }
+}
+```
+
+Or OpenDesk native fields:
+
+```json
+{
+    "default_model": "gpt4o",
+    "applications": {
+        "search": {
+            "defaultWebSearch": "bing"
+        }
+    }
+}
+```
+
+Sending `{}` or `{ "config": {} }` will trigger the reloading of `setting.json` from the disk, thereby updating the skills and current task context.
+
+The enabled status of providers is stored via OpenDesk’s native property `providers[].enabled`. Providers whose value is `false` will not appear in directories such as `/config`, `/config/providers`, `/provider`, or `/provider/auth`. If the value is `true`, it indicates that the provider is enabled.
+
+### POST /global/dispose
+
+Issuing the `server.instance.disposed` event, with the following response:
+
+```json
+true
+```
+
+### Not implemented
+
+The `POST /global/upgrade` endpoint of opencode is not registered with the OpenDesk server.
+
+## Config Interface
+
+### GET /config
+
+Returns configuration in the format expected by OpenCode clients.
+
+Generation rules:
+
+| OpenDesk field | opencode response |
+| --- | --- |
+| `providers[].name` | `provider.<name>` |
+| `providers[].api_key` | `provider.<name>.options.apiKey` |
+| `providers[].base_url` | `provider.<name>.options.baseURL` |
+| `providers[].no_proxy` | `provider.<name>.options.noProxy` |
+| `providers[].enabled` | The response omits this provider when the value is `false`. A missing value or `true` includes the provider. |
+| `default_model` | `model`, in the format of `<provider_name>/<alias>` |
+| `permission` | Output in original form |
+
+To disable a provider, set `"enabled": false` on its entry in `providers[]` in `setting.json`. If the default model belongs to a disabled provider, the response omits both `model` and the default provider mapping.
+
+### PATCH /config
+
+Updates the configuration with the same behavior as `PATCH /global/config`.
+
+The opencode-style provider patches will update or add new providers.
+
+```json
+{
+    "provider": {
+        "openai": {
+            "options": {
+                "apiKey": "new-key",
+                "baseURL": "https://new.example/v1",
+                "noProxy": true
+            },
+            "enabled": false
+        }
+    }
+}
+```
+
+“model” can be a string:
+
+```json
+{
+    "model": "openai/gpt-4o"
+}
+```
+
+It can also be an object:
+
+```json
+{
+    "model": {
+        "providerID": "openai",
+        "modelID": "gpt-4o"
+    }
+}
+```
+
+OpenDesk resolves this value to a local `models[].alias`. If the provider and model name match a configured model, OpenDesk uses that alias. Otherwise it uses the model ID.
+
+### GET /config/providers
+
+Returns the list of providers and default model mappings configured in the configuration.
+
+```json
+{
+    "providers": [
+        {
+            "id": "openai",
+            "name": "openai",
+            "source": "config",
+            "env": [],
+            "options": {
+                "baseURL": "https://api.openai.com/v1"
+            },
+            "models": {
+                "gpt4o": {
+                    "id": "gpt4o",
+                    "providerID": "openai",
+                    "name": "gpt-4o",
+                    "status": "active"
+                }
+            }
+        }
+    ],
+    "default": {
+        "openai": "gpt4o"
+    }
+}
+```
+
+The model object also includes fields such as `capabilities`, `cost`, `limit`, and `headers`. When `context_length` is not configured, `limit.context` defaults to 128000, while `limit.output` is fixed at 16384.
+
+Providers with `providers[].enabled === false` are omitted. To reload after editing `setting.json`, send `{}` or `{ "config": {} }` to `PATCH /config` or `PATCH /global/config`. Then request `/config/providers` to check the result.
+
+## Provider interface
+
+### GET /provider
+
+List of available providers.
+
+```json
+{
+    "all": [],
+    "default": {},
+    "connected": []
+}
+```
+
+| Fields | Description |
+| --- | --- |
+| `all` | Provider list. The format is similar to that of the `provider` objects in `/config/providers`. |
+| `default` | The mapping from “provider” to the default model alias. |
+| `connected` | `api_key`: List of provider names, where `api_key` is not empty. |
+
+### GET /provider/auth
+
+Returns the authentication methods supported by each provider. Currently, all are API Keys:
+
+```json
+{
+    "openai": [
+        {
+            "type": "api_key",
+            "description": "API Key authentication"
+        }
+    ]
+}
+```
+
+### Not implemented
+
+The following OpenCode OAuth interfaces are not registered in the OpenDesk server:
+
+| Interface | Status |
+| --- | --- |
+| `POST /provider/:providerID/oauth/authorize` | Not implemented |
+| `POST /provider/:providerID/oauth/callback` | Not implemented |
+
+## Instance and Bootstrap APIs
+
+### GET /path
+
+Returns path information.
+
+```json
+{
+    "directory": "/repo/demo",
+    "home": "/home/user",
+    "state": "",
+    "config": "",
+    "worktree": "/repo/demo"
+}
+```
+
+### GET /command
+
+List of modes supported by the Agent. The result is presented as an array:
+
+```json
+[
+    {
+        "id": "main:standard",
+        "name": "standard",
+        "description": "..."
+    }
+]
+```
+
+### GET /agent
+
+List all agents:
+
+```json
+[
+    {
+        "name": "main",
+        "type": "main",
+        "modes": [
+            {
+                "id": "standard",
+                "description": "..."
+            }
+        ]
+    }
+]
+```
+
+### GET /skill
+
+List of skills that users can call upon to use:
+
+```json
+[
+    {
+        "name": "skill-name",
+        "description": "description",
+        "location": "bundle-or-directory",
+        "content": "markdown body"
+    }
+]
+```
+
+The returned content includes the installed skills, the external skills detected by `skillmgr.external_paths`, as well as user-invocable built-in skills registered by other applications. The `external_paths` mechanism recursively scans directories containing the `SKILL.md` file. The `location` of an external skill refers to the actual directory where the skill is stored. After modifying the disk configuration, you can trigger a reload by sending requests in the format `{}` or `{ "config": {} }` using the `PATCH /config` or `PATCH /global/config` endpoint. Then, request this endpoint again to check which external skills have been added or removed.
+
+### POST /instance/dispose
+
+Currently, only the following information is returned:
+
+```json
+true
+```
+
+### GET /project/current
+
+Returning current project information:
+
+```json
+{
+    "id": "proj_demo",
+    "name": "demo",
+    "path": "/repo/demo",
+    "directory": "/repo/demo"
+}
+```
+
+### Bootstrap stub
+
+These interfaces are primarily used to ensure that the startup process of the opencode TUI does not fail. The current response returns placeholder data:
+
+| Interface | Current Response |
+| --- | --- |
+| `GET /vcs` | `{ "sha": "", "branch": "", "dirty": false, "root": "<directory>" }` |
+| `GET /lsp` | `[]` |
+| `GET /formatter` | `[]` |
+| `GET /find` | `[]` |
+| `GET /find/file` | `[]` |
+| `GET /find/symbol` | `[]` |
+| `GET /experimental/console` | `{ "consoleManagedProviders": [], "switchableOrgCount": 0 }` |
+| `GET /experimental/resource` | `{}` |
+| `GET /experimental/worktree` | `[]` |
+| `GET /experimental/workspace` | `[]` |
+| `GET /experimental/workspace/status` | `[]` |
+| `POST /experimental/workspace/sync-list` | `[]` |
+
+### GET /experimental/session
+
+Returns the global session list. The structure is similar to `GET /session`. Queries are supported.
+
+| Parameters | Description |
+| --- | --- |
+| `roots=true` | Only the root session is returned. |
+| `start=<timestamp>` | Only sessions that were created at or after the specified millisecond timestamp are returned. |
+| `search=<text>` | Filter by title with fuzzy matching. |
+| `limit=<n>` | Return the last n items. |
+| `scope=project` | Do not filter based on the current directory. |
+
+## Session API
+
+### Session object
+
+The basic structure of the sessions returned by OpenDesk:
+
+```json
+{
+    "id": "ses_abc",
+    "slug": "abc",
+    "projectID": "proj_demo",
+    "workspaceID": "wrk_123",
+    "directory": "/repo/demo",
+    "path": "",
+    "title": "Task title",
+    "version": "1",
+    "agent": "explore",
+    "time": {
+        "created": 1710000000000,
+        "updated": 1710000000000
+    },
+    "tokens": {
+        "input": 0,
+        "output": 0,
+        "reasoning": 0,
+        "cache": {
+            "read": 0,
+            "write": 0
+        }
+    },
+    "cost": 0
+}
+```
+
+If it is a subtask that was forked, it will additionally include `parentID`.
+
+### GET /session
+
+List the sessions.
+
+Supported queries:
+
+| Parameters | Description |
+| --- | --- |
+| `search=<text>` | Filter by title. |
+| `limit=<n>` | Only the last n items are returned. |
+| `roots=true` | Only sessions without parent tasks are returned. |
+| `scope=project` | Do not filter based on the current directory. |
+| `directory=<path>` | Specifies the current directory. |
+| `workspace=<id>` | Allow access via workspace ID. |
+
+By default, the filtering is performed based on the current directory.
+
+### GET /session/status
+
+Returning all session status mappings:
+
+```json
+{
+    "ses_abc": {
+        "type": "idle"
+    },
+    "ses_def": {
+        "type": "busy"
+    }
+}
+```
+
+In OpenDesk, both "running" and "waiting" states are represented as "busy". All other states are represented as "idle".
+
+### POST /session
+
+Create a session.
+
+Example of request:
+
+```json
+{
+    "title": "Fix tests",
+    "workspaceID": "wrk_123",
+    "model": {
+        "providerID": "openai",
+        "modelID": "gpt-4o"
+    }
+}
+```
+
+You can also pass top-level `providerID` and `modelID` fields, or use a string such as `model: "openai/gpt-4o"`.
+
+Creating a session initializes the OpenDesk task harness, permission prompter, AskUser tools, MCP workspace, and system prompt, then publishes `session.created`.
+
+### GET /session/:sessionID
+
+Obtaining details about the session. If the session does not exist, a 404 error will be returned:
+
+```json
+{
+    "error": "Session not found"
+}
+```
+
+### PATCH /session/:sessionID
+
+Updating the session information. Currently supported:
+
+| Fields | Description |
+| --- | --- |
+| `title` | Update the task title. |
+| `model` / `providerID` / `modelID` | Update the model alias used by this task. |
+
+### DELETE /session/:sessionID
+
+Deletes the session, returns `true`, and publishes a `session.deleted` event.
+
+### GET /session/:sessionID/children
+
+Returns the list of sub-sessions.
+
+### GET /session/:sessionID/message
+
+Returns the session’s message list.
+
+Supported queries:
+
+| Parameters | Description |
+| --- | --- |
+| `limit=<n>` | Up to n items can be returned. |
+| `before=<messageID>` | Returns the messages before the specified message. |
+
+When the `limit` parameter is used to truncate the result, the response headers will be set as follows:
+
+```text
+X-Next-Cursor: <messageID>
+Link: <current-url>&before=<messageID>; rel="next"
+```
+
+Message format:
+
+```json
+{
+    "info": {
+        "id": "msg_abc",
+        "sessionID": "ses_abc",
+        "role": "assistant",
+        "time": {
+            "created": 1710000000000,
+            "completed": 1710000000000
+        },
+        "modelID": "",
+        "providerID": "",
+        "mode": "default",
+        "agent": "explore",
+        "path": {
+            "cwd": "/repo/demo",
+            "root": "/repo/demo"
+        },
+        "cost": 0
+    },
+    "parts": []
+}
+```
+
+### GET /session/:sessionID/message/:messageID
+
+Returns a single message. When the session or message does not exist, 404 is returned accordingly.
+
+### POST /session/:sessionID/message
+
+Send messages synchronously. Wait for the OpenDesk task to complete before receiving the assistant message.
+
+Request body text extraction rules:
+
+| Fields | Supported formats |
+| --- | --- |
+| `parts` | Array of strings, or arrays in the format `{ "type": "text", "text": "..." }` |
+| `prompt` | String or text components |
+| `message` | String or text components |
+
+Example:
+
+```json
+{
+    "messageID": "msg_user_1",
+    "model": {
+        "providerID": "openai",
+        "modelID": "gpt-4o"
+    },
+    "parts": [
+        {
+            "type": "text",
+            "text": "Analyze this directory"
+        }
+    ]
+}
+```
+
+Behavior:
+
+1. Ensure that the task harness has been initialized.
+2. If the task is still running, wait until the previous round is completed.
+3. Update the task model based on the request body.
+4. Publish a `session.status` event with status `busy`.
+5. Publish `message.updated` and `message.part.updated` events for the user message.
+6. Call `task.submitUserMessage(text)`.
+7. Use `waitUntilFinished` to turn streaming chunks into `message.part.updated` events.
+8. When the task finishes, publish `message.updated` for the assistant message and `session.status` with status `idle`.
+9. Return the final assistant message.
+
+If there is no text content, return status 400.
+
+```json
+{
+    "error": "No message content"
+}
+```
+
+### POST /session/:sessionID/prompt_async
+
+Asynchronous message sending results in a 204 status code immediately. The format of the request body follows the standard for `POST /session/:sessionID/message`.
+
+The backend will still publish the same events: `session.status`, `message.updated`, and `message.part.updated`.
+
+### POST /session/:sessionID/abort
+
+Calls `task.stop("user")` to abort the session, returns `true`, and publishes a `session.aborted` event.
+
+### POST /session/:sessionID/fork
+
+Calling the internal `task.fork()` method to create a new session, and returning information about the new session.
+
+### GET /session/:sessionID/todo
+
+An empty array is returned currently:
+
+```json
+[]
+```
+
+### GET /session/:sessionID/diff
+
+An empty array is returned currently:
+
+```json
+[]
+```
+
+### DELETE /session/:sessionID/message/:messageID
+
+Deletes a message, returning `true`. Returns 404 if the session or message does not exist.
+
+### placeholder interface
+
+| Interface | Current behavior |
+| --- | --- |
+| `POST /session/:sessionID/command` | Returning 400 `{ "error": "Commands not supported" }` |
+| `POST /session/:sessionID/shell` | Returning 400 `{ "error": "Shell not supported" }` |
+
+The original `summarize`, `revert`, `permission_response` and other session-related functions are not registered in OpenDesk server yet.
+
+## Message Part Conversion
+
+OpenDesk converts internal message parts into opencode parts:
+
+| OpenDesk part | opencode part |
+| --- | --- |
+| `text` | `{ type: "text", text }` |
+| `tool_call` | `{ type: "tool", callID, tool, state, input, output }` |
+| `reasoning` | `{ type: "reasoning", text }` |
+| `image` | `{ type: "file", mediaType: "image", url }` |
+| `file` | `{ type: "file", file }` |
+| `error` | `{ type: "text", text: "Error: ..." }` |
+
+Tool status mapping:
+
+| OpenDesk Status | OPEncode status |
+| --- | --- |
+| `pending` | `pending` |
+| `running` | `running` |
+| `success`、`result` | `completed` |
+| `error`、`failed` | `error` |
+| Others | `completed` |
+
+During streaming output, the same type of parts within the same assistant message will use the same stable part ID. This facilitates incremental updates through the OpenCode TUI.
+
+## MCP interface
+
+### GET /mcp
+
+Returning the status mapping of the MCP server:
+
+```json
+{
+    "filesystem": {
+        "status": "connected"
+    },
+    "github": {
+        "status": "failed",
+        "error": "boom"
+    },
+    "fetch": {
+        "status": "disabled"
+    }
+}
+```
+
+OpenDesk first queries the `mcpmgr` worker using `getServers`. If that fails, it falls back to the `applications.mcpmgr.servers` configuration.
+
+Mapping rules:
+
+| OpenDesk Status | OPEncode status |
+| --- | --- |
+| `connected` | `{ "status": "connected" }` |
+| `error` | `{ "status": "failed", "error": "..." }` |
+| Others | `{ "status": "disabled" }` |
+
+### POST /mcp/:name/connect
+
+Use MCP `name` or `id` to find the server, and call the `connectServer` method of the worker. When the request includes a `directory` parameter, it will be passed as the stdio workspace.
+
+`id` is a unique internal identifier generated by OpenDesk when creating MCP servers. The format is `mcp_<millisecond timestamp>_<6-digit base36 random suffix>`, for example, `mcp_1765200000000_ab12cd`. This identifier does not remain stable regardless of the server name or configuration settings. Readding a server after deleting it will result in the generation of a new identifier.
+
+Successfully returned:
+
+```json
+true
+```
+
+Failed to find the server. Returned 404 error:
+
+```json
+{
+    "_tag": "McpServerNotFoundError",
+    "name": "missing",
+    "message": "MCP server not found: missing"
+}
+```
+
+### POST /mcp/:name/disconnect
+
+Use MCP `name` or `id` to find the server, and call the `disconnectServer` method of the worker. If successful, return `true`.
+
+### Not implemented
+
+The MCP add and OAuth interfaces of opencode are not currently implemented.
+
+| Interface | Status |
+| --- | --- |
+| `POST /mcp` | Not implemented |
+| `POST /mcp/:name/auth` | Not implemented |
+| `POST /mcp/:name/auth/callback` | Not implemented |
+| `POST /mcp/:name/auth/authenticate` | Not implemented |
+| `DELETE /mcp/:name/auth` | Not implemented |
+
+## Permission interface
+
+The OpenDesk server forwards internal permission requests to OpenCode clients in their native request format.
+
+### GET /permission
+
+Returning the array of pending permission requests:
+
+```json
+[
+    {
+        "id": "per_lx...",
+        "sessionID": "ses_abc",
+        "permission": "read",
+        "patterns": ["D:/repo/README.md"],
+        "metadata": {
+            "toolName": "readFile",
+            "input": {
+                "file_path": "D:/repo/README.md"
+            },
+            "requests": [
+                {
+                    "resourceType": "file",
+                    "action": "read",
+                    "resourcePath": "D:/repo/README.md"
+                }
+            ],
+            "prefixOptions": []
+        },
+        "always": ["D:/repo/README.md"],
+        "tool": {
+            "messageID": "msg_...",
+            "callID": "call_..."
+        }
+    }
+]
+```
+
+The `tool` parameter is only available when the current permission request relates to both assistant messages and tool calls.
+
+Permission name inference rules:
+
+| Tools or resources | permission |
+| --- | --- |
+| `readFile` or reading files | `read` |
+| `writeFile`, `editFile`, `searchReplace`, `applyPatch` – or file writing operations | `edit` |
+| `globFiles` | `glob` |
+| `grepFiles` | `grep` |
+| `executePowerShell`, `executeBash`, `executeZsh`, or execute the action | `bash` |
+| `webFetch` or network | `webfetch` |
+| Names that contain “websearch” or end with “search” | `websearch` |
+| `loadSkill`, `callSkill`, or skill resources | `skill` |
+| `createSubTask` | `task` |
+
+### POST /permission/:requestID/reply
+
+Responding to permission requests. The request body supports two formats:
+
+```json
+{
+    "reply": "once"
+}
+```
+
+Or:
+
+```json
+{
+    "body": {
+        "reply": "always"
+    }
+}
+```
+
+`reply` optional values:
+
+| Value | OpenDesk Behavior |
+| --- | --- |
+| `once` | Allow this request without saving the decision. |
+| `always` | Allow this request and save the first `always` pattern as a prefix rule. |
+| `reject` | Deny this request and all other pending permission requests in the same session. |
+
+Successfully returned:
+
+```json
+true
+```
+
+Illegal request body, returning status 400:
+
+```json
+{
+    "error": "Invalid permission reply"
+}
+```
+
+For non-existent requests, a 404 error is returned.
+
+```json
+{
+    "_tag": "PermissionNotFoundError",
+    "requestID": "per_missing",
+    "message": "Permission request not found: per_missing"
+}
+```
+
+Permission requests time out after 300 seconds by default. On timeout, OpenDesk treats the decision as `reject` and publishes a `permission.replied` event.
+
+## The "Question" interface
+
+OpenDesk’s ask-user tool is exposed to the opencode client through the question broker.
+
+### GET /question
+
+Returns an array of pending questions:
+
+```json
+[
+    {
+        "id": "que_lx...",
+        "sessionID": "ses_abc",
+        "questions": [
+            {
+                "question": "Which mode should be used?",
+                "header": "Mode",
+                "options": [
+                    {
+                        "label": "Fast",
+                        "description": "Use the faster path"
+                    }
+                ],
+                "multiple": false,
+                "custom": true
+            }
+        ]
+    }
+]
+```
+
+### POST /question/:requestID/reply
+
+Responding to questions.
+
+```json
+{
+    "answers": [["Fast"]]
+}
+```
+
+`answers` is a two-dimensional array of strings. The first dimension corresponds to the order of `questions`, while the second dimension represents the list of selected labels.
+
+Returned `true` successfully. Invalid request body returned:
+
+```json
+{
+    "error": "Invalid question reply"
+}
+```
+
+If the request does not exist, the server returns:
+
+```json
+{
+    "_tag": "QuestionNotFoundError",
+    "requestID": "que_missing",
+    "message": "Question request not found: que_missing"
+}
+```
+
+### POST /question/:requestID/reject
+
+Rejects the question. OpenDesk marks the AskUser result as cancelled.
+
+Successfully returned:
+
+```json
+true
+```
+
+## Overview of Current Implementation Scope
+
+| Category | Implemented | Placeholder or unimplemented |
+| --- | --- | --- |
+| Launch | `serve --mode opencode` | `--mode acp` (Already implemented independently. For more details, see [ACP protocol](/en/docs/dev/acp-server-api/). Does not fall under the scope of OpenCode compatibility.) |
+| Authentication | Basic Auth、`auth_token` query | OAuth |
+| Events | `/event`、`/global/event` SSE | WebSocket Events |
+| Configuration | `/config`、`/global/config`、`/config/providers` | opencode: Full configuration semantics |
+| provider | `/provider`、`/provider/auth` | provider OAuth |
+| session | CRUD operations, synchronous/asynchronous message processing, abort functions, fork operations, children objects, message list/delete functions. | Summarize, Revert, Session Permission Response, etc. |
+| MCP | status、connect、disconnect | add、OAuth |
+| Permissions | list、reply | Nothing |
+| Questions | list、reply、reject | Nothing |
+| bootstrap | path、project、agent、command、skill | VCS/LSP/find/formatter are only stub implementations. |
+| experimental | The stub for the console/resource/session/worktree/workspace section | Tools, Pty, Sync, File, V2, Tui, etc. have not been registered yet. |
+
+Therefore, the current server mode can already handle basic tasks such as establishing connections, reading configurations, handling session interactions, streaming rendering, permission verification, processing user queries, and checking the status of MCP connections. However, it still isn’t a complete alternative to the full API of the opencode server.

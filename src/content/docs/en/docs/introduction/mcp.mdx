@@ -1,0 +1,103 @@
+---
+navGroup: Getting to know OpenDesk
+sidebar:
+  order: 12
+title: Use MCP servers
+description: Install and manage MCP servers in OpenDesk and learn how it loads their tools on demand.
+---
+
+MCP (Model Context Protocol) is an open protocol that enables large models to dynamically extend their capabilities. Through MCP, OpenDesk can connect to third-party MCP Servers, integrating their tools into the context of the agent. This allows OpenDesk to acquire new abilities continuously without upgrading its core—such as querying knowledge bases, operating third-party systems, or retrieving specific domain data.
+
+Desktop and the CLI share OpenDesk’s built-in MCP manager (McpMgr). You can add and manage MCP servers in conversation. This guide starts with everyday use and then explains how OpenDesk loads tools in stages for larger servers.
+
+## The connection method for MCP
+
+OpenDesk supports two mainstream MCP Server connection methods:
+
+- **stdio (Local Process)**: MCP Server runs as a subprocess locally and communicates with OpenDesk via standard input and output. This approach minimizes latency and supports independent configuration of environment variables for each Server, making it suitable for local toolsets.
+- **SSE / HTTP (Remote Service)**: MCP Server runs as a remote service, connected via a network by OpenDesk. Suitable for shared MCP Servers among teams or private tools deployed remotely.
+
+The addition process is consistent regardless of the connection method—OpenDesk will automatically identify and handle it.
+
+## Add MCP Server to the Desktop Workspace
+
+### Install via natural language
+
+OpenDesk is designed to handle all complex configurations through natural language. You just need to tell OpenDesk what MCP Server you want. If you provide a detailed address, OpenDesk will automatically check its configuration; if you only provide a name, OpenDesk will automatically search for a matching MCP Server from multiple sources.
+
+### Install from MCP Registry
+
+Desktop has integrated with MCP Registry. You can directly install MCP services from the **OpenHarmony Matrix** and **ModelScope** sources within the desktop interface, without the need to manually search for npm packages or repositories.
+
+![MCP Registry Installation Interface](../../../../../assets/images/en/introduction/mcp/registry_install.png)
+
+Here you can browse the available MCP lists, view the introduction and required parameters for each MCP, and click install to connect it seamlessly.
+
+### In the settings interface, manually manage
+
+Besides the conversational installation, you can also manually manage installed MCP Server via the settings interface: Go to the settings page and find the MCP Server entry.
+
+![Desktop MCP Management List](../../../../../assets/images/en/introduction/mcp/gui_mcp_list.png)
+
+Here you can:
+
+- Check the connection status and number of tools for all installed MCP Servers;
+- Edit the startup parameters and environment variables for the MCP Server;
+- Enable or disable a specific MCP Server;
+- Delete the MCP Server that is no longer needed.
+
+:::tip[Configure environment variables for local MCP]
+Local MCP Server, running via stdio, supports independent environment variable management. Certain MCPs (e.g., those requiring an API Key or specific paths) must be configured with environment variables to function properly. In the desktop MCP editing interface, you can configure `env` settings individually for each Server, with these variables affecting only the Server's subprocesses and not polluting the system's global environment.
+:::
+
+## Manage MCP Server in the Cli
+
+### Manage naturally with natural language
+
+As in Desktop, you can manage MCP servers by making a request in the CLI conversation:
+
+<div style="position: relative; padding-top: 65.375%;">
+  <iframe
+    src="https://customer-7wpzwu0ylfwcn3bl.cloudflarestream.com/a03457091fb5c97786b6a238b9e15073/iframe?loop=true&autoplay=true&poster=https%3A%2F%2Fcustomer-7wpzwu0ylfwcn3bl.cloudflarestream.com%2Fa03457091fb5c97786b6a238b9e15073%2Fthumbnails%2Fthumbnail.jpg%3Ftime%3D%26height%3D600"
+    loading="lazy"
+    style="border: none; position: absolute; top: 0; left: 0; height: 100%; width: 100%;"
+    allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
+    allowfullscreen="true"
+  ></iframe>
+</div>
+
+Common scripts include:
+
+- `Install the context7 MCP plugin`
+- `Can you check which MCPs are currently installed?`
+- `Disable the filesystem MCP`
+
+OpenDesk will call the built-in MCP Management Skill to perform CRUD operations.
+
+## MCP tool layered loading
+
+As you scale up the number of MCP Servers you are integrating, you may encounter a hidden issue: all tool definitions (names, descriptions, parameters) are **unconditionally** included in every model request. For some document-type MCPs, a single tool description can be several thousand characters long, quickly consuming context budget and degrading inference quality and increasing the failure rate of tool calls. Even smaller MCPs can be dragged down by larger Servers.
+
+OpenDesk addresses this issue through the **MCP tool layer loading** feature, enabling large MCP tool sets to load **on-demand** and avoid polluting the context all at once.
+
+### Impact on Users
+
+Layered loading is transparent to you and requires no configuration:
+
+- When the combined tool definitions fit within the character budget, the model can call tools directly using their usual names and arguments.
+- When the definitions exceed the budget, OpenDesk defers tools from large servers. The model uses three gateway tools to find a deferred tool, load its definition, and call it when needed.
+
+:::tip[When would you perceive layer-based loading?]
+In normal conversation, you don't need to worry about it. Only when the model calls a large MCP tool will there be an additional two steps of "retrieval/load" to determine the tool and its parameters. This is expected behavior, aimed at saving context.
+:::
+
+### Overview of the Design Scheme
+
+Layered loading is entirely implemented on the MCP Client side (OpenDesk's `McpMgrApplication`), **without requiring any additional protocols from third-party MCP Servers** and fully compatible with small MCP users. Core mechanism:
+
+- **Character budget**. OpenDesk uses a budget of 16,000 characters for directly loaded tool definitions.
+- **Group Delay by Server**: Tools are categorized into eager (direct registration) and deferred (accessed via a gateway) types. Tools within the same Server always use the same loading mode to avoid a half-loaded state.
+- **Access to deferred tools**. The model uses `mcpSearchTools` for keyword searches and short summaries, `mcpGetTool` for a tool’s full definition, and `mcpCallTool` to invoke it.
+- **No Change in Discovery Layer**: `McpMgrWorker` is still responsible for discovering and refreshing the tool list. Layering only applies to the "Tool Injection Layer".
+
+![Overall Flow of MCP Tiered Loading](../../../../../assets/images/en/introduction/mcp/tiered_arch.svg)
