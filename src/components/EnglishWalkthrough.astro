@@ -2,18 +2,18 @@
 interface Props {
   name: string;
   title: string;
+  poster?: string;
 }
 
-const { name, title } = Astro.props;
+const { name, title, poster } = Astro.props;
 const base = `/assets/videos/en/${name}`;
 ---
 
 <figure>
   <video
     src={`${base}.mp4`}
+    poster={poster}
     aria-label={title}
-    width="1440"
-    height="900"
     style="display: block; width: 100%; height: auto;"
     controls
     playsinline

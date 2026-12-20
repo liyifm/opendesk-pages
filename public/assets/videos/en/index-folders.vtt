@@ -1,7 +1,37 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:06.000
-Open File System and select the checkbox beside the folder you want to index.
+00:00:00.080 --> 00:00:04.900
+Open File System in the lower left
+corner of OpenDesk Desktop.
 
-00:00:06.000 --> 00:00:13.000
-The folder appears under Data sources. Use Scan for new files to refresh the index and check its status.
+00:00:05.080 --> 00:00:10.900
+Select Training Notes. This folder contains
+three sample documents about Linux.
+
+00:00:11.080 --> 00:00:14.900
+Look for Full Index and wait for the
+three files to finish indexing.
+
+00:00:15.080 --> 00:00:19.900
+Start a task and ask why deleting a
+Linux log did not free up disk space.
+
+00:00:20.080 --> 00:00:24.900
+Ask for the matching passages and source
+files so you can check the answer.
+
+00:00:25.080 --> 00:00:30.900
+OpenDesk uses semantic search to find
+relevant passages in the indexed notes.
+
+00:00:31.080 --> 00:00:36.900
+A process can keep a deleted file
+open. Its data still takes up space.
+
+00:00:37.080 --> 00:00:41.900
+The answer explains how to find the
+process and have it reopen its log.
+
+00:00:42.080 --> 00:00:45.900
+Compare the explanation with the two
+passages in the source table.

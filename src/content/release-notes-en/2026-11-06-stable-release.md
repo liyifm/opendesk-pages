@@ -7,7 +7,7 @@ summary: "Run downloadable benchmarks against a device and model. Set the time z
 
 ## Highlights
 
-Compared to version 0.3.9, the following updates have been implemented in version 0.3.10:
+OpenDesk 0.3.10 includes the following changes since 0.3.9.
 
 ## Interface and usability
 
@@ -27,7 +27,7 @@ Compared to version 0.3.9, the following updates have been implemented in versio
 
 ## Other fixes
 
-- The skill center page has been optimized. The Cli skill center now includes a built-in skill view, allowing quick activation and deactivation using the space key. The skill management on the desktop interface supports batch enabling/disablement of skills.
+- The skill center page has been optimized. The CLI skill center now includes a built-in skill view, allowing quick activation and deactivation using the space key. The skill management on the desktop interface supports batch enabling/disablement of skills.
 - The network proxy settings for the email service have been optimized. Now, SMTP/IMAP/POP3 connections to the email service can be conducted through the configured proxy servers.
 - OpenDesk asks you to acknowledge the privacy risk before enabling raw model response logging. Logging turns off on restart and excludes embedding requests to prevent excessively large logs from crashing the app.
 - Fixed the issue where symbolic links in Windows dynamic sandbox mode caused damage to the target files.
@@ -49,7 +49,7 @@ Compared to version 0.3.9, the following updates have been implemented in versio
 - Fixed the issue where Markdown code blocks could not be automatically recognized during input, rendering, or pasting operations. Now, pasting or entering Markdown code blocks will be automatically converted into the correct format.
 - The behavior of scheduled tasks created using the old format, which were based on UTC time, has been updated to display the time in the local time zone. Additionally, issues related to periodic scheduling and time zone alignment have been resolved.
 - Integrated handling of various HTML escape sequences. Fixed issues related to the display of special characters.
-- Fixed the potential path injection vulnerability when using Cli to open files.
+- Fixed the potential path injection vulnerability when using CLI to open files.
 - Errors while parsing Office documents no longer crash the interface.
 - Fixed the issue with incorrect display of icons related to model visual capabilities. Also, resolved the problem where blank spaces appeared during the rendering of Markdown code blocks.
 - Fixed the issue where the browser controller and CDP session were not properly released at the end of the task, which could lead to potential resource leaks.

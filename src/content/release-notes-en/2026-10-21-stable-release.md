@@ -7,12 +7,12 @@ summary: "Search across indexed tasks and inspect cache-hit statistics. This rel
 
 ## Highlights
 
-Compared to version 0.3.8, the following updates have been implemented in version 0.3.9:
+OpenDesk 0.3.9 includes the following changes since 0.3.8.
 
 ## Interface and usability
 
 - The permission authorization dialog now displays the name of the shell that triggered the request, along with the specific command involved. This information helps to determine whether the request can be allowed or not.
-- Supports long-pressing on touchscreen devices to trigger right-click operations. The desktop right-click menu has been converted into a self-designed interface, making it more compatible with dark themes.
+- Added long-press support for context menus on touchscreens. Redesigned desktop context menus for dark mode.
 - Fixed the issue where the task objective panel displayed incorrectly when the width was narrow.
 
 ## New features

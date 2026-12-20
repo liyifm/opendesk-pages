@@ -36,4 +36,6 @@ summary: "OpenDesk adds Huawei Cloud model support. Desktop switches from Monaco
 
 Sign the HarmonyOS package using [DevEco Studio](http://developer.huawei.com/consumer/cn/deveco-studio/) or [Auto-installer](https://github.com/likuai2010/auto-installer/) before installing it.
 
-![telemetry](../../assets/images/en/profile/telemetry.png)
+![Profile usage statistics](../../assets/images/en/profile/telemetry.png)
+
+*The feature was introduced in this nightly build. The screenshot shows Desktop 0.4.3 with sample task activity.*

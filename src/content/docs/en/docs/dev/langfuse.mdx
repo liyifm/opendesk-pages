@@ -3,10 +3,10 @@ navGroup: Tracing and debugging
 sidebar:
   order: 43
 title: Trace requests with Langfuse
-description: "Configure Langfuse link tracking in both OpenDesk GUI and CLI interfaces. Monitor data related to LLM requests, tool calls, and other agent-related activities."
+description: Configure Langfuse tracing in Desktop and the CLI to monitor model requests and tool calls.
 ---
 
-OpenDesk comes built-in with [Langfuse](https://langfuse.com/) for tracking purposes. This feature allows us to monitor data related to LLM requests, tool calls, and other agent-related activities. This article explains the basic concepts of Langfuse, how to set up Langfuse services (either as official cloud services or on-premises self-hosting solutions), and how to enable and configure Langfuse reporting through both OpenDesk’s GUI and CLI interfaces.
+OpenDesk includes built-in support for [Langfuse](https://langfuse.com/) tracing. This guide shows how to connect Desktop and the CLI to Langfuse Cloud or a self-hosted instance and inspect model requests, tool calls, and other agent activity.
 
 ## What is Langfuse?
 
@@ -39,10 +39,8 @@ docker compose up -d
 
 After the process is completed, access the Langfuse UI at http://localhost:3000. Follow the instructions to register an administrator account and create a project. Also, generate an API Key in **Project Settings → API Keys**.
 
-:::note[📷 Screenshots for placement purposes only]
-**Screenshots are pending:** On the **API Keys** page of the Langfuse project settings, you can see the interfaces for generating the Public Key (`pk-lf-...`) and Secret Key (`sk-lf-...`).
-Suggested path: `src/assets/images/langfuse/api-keys.png`
-:::
+{/* **Screenshots are pending:** On the **API Keys** page of the Langfuse project settings, you can see the interfaces for generating the Public Key (`pk-lf-...`) and Secret Key (`sk-lf-...`).
+Suggested path: `src/assets/images/langfuse/api-keys.png` */}
 
 ### Verifying the status of the service running.
 
@@ -75,26 +73,22 @@ In the OpenDesk desktop interface, you can configure endpoints by selecting **Se
    - **Export Mode**: `batched` (Batch mode) or `immediate` (Immediate mode). Please refer to the description in the field below for more details.
 4. Enable **This endpoint**, and save the configuration. The changes will take effect immediately, without the need to restart the application.
 
-:::note[📷 Screenshots for placement purposes only]
-**Screenshots are pending:** In the desktop interface, go to “Settings → General Settings → Telemetry Settings”. Then, switch the protocol to “Langfuse”, and check the endpoint details (including service address, public key, private key, export mode, etc.).
-Suggested path: `src/assets/images/langfuse/guiconfig.png`
-:::
+{/* **Screenshots are pending:** In the desktop interface, go to “Settings → General Settings → Telemetry Settings”. Then, switch the protocol to “Langfuse”, and check the endpoint details (including service address, public key, private key, export mode, etc.).
+Suggested path: `src/assets/images/langfuse/guiconfig.png` */}
 
 When you save the settings, OpenDesk closes the old endpoints, flushes pending data, and reinitializes telemetry with the new configuration. No restart is required.
 
-### Configuring in OpenDesk Cli
+### Configuring in OpenDesk CLI
 
-After launching the OpenDesk Cli, enter `/config` to access the configuration page. Select **Telemetry Settings** to open it:
+After launching the OpenDesk CLI, enter `/config` to access the configuration page. Select **Telemetry Settings** to open it:
 
 - Use `+ Add Endpoint` to add an endpoint. Select `langfuse` as the protocol.
 - Enter the service address, public key, private key, export mode, and batch sending parameters.
 - Select an existing endpoint that can be edited or deleted.
 - Automatically reloads the file after saving
 
-:::note[📷 Screenshots for placement purposes only]
-**Screenshots to be added:** CLI `/config` → Protocol selection in “Telemetry Settings”. Add or edit the endpoint form for “langfuse”.
-Suggested path: `src/assets/images/langfuse/cliconfig.png`
-:::
+{/* **Screenshots to be added:** CLI `/config` → Protocol selection in “Telemetry Settings”. Add or edit the endpoint form for “langfuse”.
+Suggested path: `src/assets/images/langfuse/cliconfig.png` */}
 
 ### Directly edit setting.json to add configurations.
 
@@ -193,7 +187,7 @@ Therefore, the same data will not be reported twice to both types of backends. T
 
 In OpenDesk, Langfuse only records data related to **agent-related operations** (conversation rounds, model requests, tool calls). It does not record underlying technical details such as startup time or HTTP request specifics. These aspects are covered by OTel; for more information, see [OTel’s comprehensive monitoring capabilities](/en/docs/dev/otel/#span-level-and-coverage-area).
 
-During one round of agent dialogue, the following observation tree is formed in Langfuse:
+Langfuse groups observations for a single conversation turn into the following tree.
 
 ```
 task.turn                              Trace: one conversation turn
@@ -223,10 +217,8 @@ After the configuration is completed, start OpenDesk and engage in conversation 
 3. Click on any trace to view the complete observation tree. Expand `LLM.__call` to see the model’s input and output values, as well as the amount of tokens used. Expand the “Observation” section to learn more about the tool’s parameters and results.
 4. In panels such as **Cost Analytics**, you can count the token consumption and costs based on model and time dimensions.
 
-:::note[📷 Screenshots for placement purposes only]
-**Screenshots are pending:** In Langfuse UI, the “Trace Details” page displays the observation tree for the following sequences: `task.turn → session.llm.ai.streamText → doStream → LLM.__call / tools`.
-Suggested path: `src/assets/images/langfuse/trace-hierarchy.png`
-:::
+{/* **Screenshots are pending:** In Langfuse UI, the “Trace Details” page displays the observation tree for the following sequences: `task.turn → session.llm.ai.streamText → doStream → LLM.__call / tools`.
+Suggested path: `src/assets/images/langfuse/trace-hierarchy.png` */}
 
 ## Current restrictions
 

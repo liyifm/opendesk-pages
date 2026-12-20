@@ -26,7 +26,7 @@ title: "Magic Pointer, Notes, and Browser"
 
 ## Downloads
 
-**Cli**: `npm i -g "@bitclub.ai/opendesk-cli@nightly"`
+**CLI**: `npm i -g "@bitclub.ai/opendesk-cli@nightly"`
 **Desktop**
 
 - [Windows x86 installer](https://download.bitclub.ai/build/nightly/win/opendesk-win-x86-0.2.0-nightly-20260519.msi)

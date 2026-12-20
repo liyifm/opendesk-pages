@@ -6,8 +6,9 @@ title: Use OpenDesk in VS Code
 description: "Integrate OpenDesk with VS Code using the Agent Client Protocol (ACP) to directly utilize OpenDesk's AI capabilities in the editor."
 ---
 
-import { Tabs, TabItem } from '@astrojs/starlight/components';
 import EnglishWalkthrough from '../../../../../components/EnglishWalkthrough.astro';
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 OpenDesk implements the [Agent Client Protocol (ACP)](https://agentclientprotocol.org/), a similar open protocol to LSP for standardizing communication between code editors and AI Agents. With ACP, you can directly call all of OpenDesk's capabilities in VS Code — including file read/write, terminal execution, MCP tools, and the skill system.
 
@@ -15,10 +16,10 @@ OpenDesk implements the [Agent Client Protocol (ACP)](https://agentclientprotoco
 
 1. **Complete OpenDesk Installation**: Before starting, ensure you have installed the OpenDesk CLI as described in the [OpenDesk CLI Quick Start](/en/docs/quickstart/cli/), and that the executable path has been added to your `PATH`.
     - Usually, you can directly enter the terminal (command prompt/Powershell/Bash on Windows) and input `opendesk --version`. If it's a stable version of at least `0.3.0` or a nightly build of at least `0.2.0-nightly-20260619`, the ACP feature is available.
-2. **Complete Model Configuration**: Before first use, you need to configure at least one large model service provider. Run `opendesk`, enter the OpenDesk CLI, and input `/config` to configure the model as prompted, and confirm its availability.
+2. **Configure a model provider**. Run `opendesk` in your terminal, enter `/config`, and follow the prompts to add a provider and verify your model.
     - Currently, mainstream ACP clients support switching models but not configuring a list of models. Therefore, when you need to add a new model, you always have to enter OpenDesk CLI to complete the configuration, for example:
 
-![Model Configuration Interface](../../../../../assets/images/en/introduction/config/cli_config.png)
+![Model Configuration Interface](../../../../../assets/images/en/quickstart/vscode/model-config.png)
 
 ## Verify ACP Service Availability
 
@@ -118,7 +119,9 @@ After the connection is successful, you can chat with OpenDesk in the chat panel
 2. OpenDesk will automatically read the current workspace context to perform file editing, terminal commands, and other operations.
 3. All tool calls and permission requests will be displayed in VS Code, where you can approve them one by one.
 
-<EnglishWalkthrough name="vscode-acp" title="Connect to OpenDesk and send a request in VS Code" />
+<EnglishWalkthrough name="vscode-acp" title="Inspect a project with OpenDesk in VS Code">
+  Connect to OpenDesk in ACP Client, ask it to identify the project and framework, and follow the file reads and terminal command in the chat.
+</EnglishWalkthrough>
 
 After connecting via ACP, the following capabilities of OpenDesk can be directly used in VS Code:
 

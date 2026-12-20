@@ -7,7 +7,7 @@ summary: "Plugins can register agents, structured commands, browser hints, and c
 
 ## Highlights
 
-Compared to version 0.3.4, version 0.3.5 brings the following improvements:
+OpenDesk 0.3.5 includes the following changes since 0.3.4.
 
 ## Interface and usability
 

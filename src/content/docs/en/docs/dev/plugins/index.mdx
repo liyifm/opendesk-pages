@@ -472,7 +472,7 @@ All capabilities registered via context are tracked by the host and released in 
 | `features.disableFeature` | `function` | Disable an OpenDesk Built-in Feature (`memory` / `filesystem` / `telemetry`, since 0.4.2) |
 | `features.disableApplication` | `function` | Disabling an app, along with its toolset, events, skill, agent, commands, and worker calls (since 0.4.2) |
 | `features.hideApplication` | `function` | Hide the application entry icon only, with the application capabilities running as usual (since 0.4.2) |
-| registry.fetch / registry.registerSkillRegistry / registry.registerMcpRegistry | `function` | Integrate skill market or MCP market content sources, with fetch using the host’s proxy settings (since 0.3.7) |
+| registry.fetch / registry.registerSkillRegistry / registry.registerMcpRegistry | `function` | Integrate skill or MCP marketplace sources, with fetch using the host’s proxy settings (since 0.3.7) |
 
 Each `register` or `on` method returns a PluginRegistration. Typically, there's no need to manually call `dispose`; the host will clean up plugins uniformly when they exit. PluginRegistration should only be disposed of proactively when a plugin needs to revoke a registration ahead of time.
 
@@ -510,7 +510,7 @@ Plugins can combine the following extension capabilities; detailed usage of each
 - [Inject Browser Notifications in Plugins](/en/docs/dev/plugins/browser/) — Inject text prompts and actionable page events for specific sites into use-browser
 - [Develop a messaging channel](/en/docs/dev/plugins/channels/) to send and receive messages on an IM platform, sign in with a QR code or credentials, and handle permission requests and askUser cards.
 - [Customize Appearance via Plugin](/en/docs/dev/plugins/appearance/) — Customize the application title, description, and left-top logo. This capability is gradually opening up (starting from 0.3.7).
-- [Integrate Skill Market through Plugin](/en/docs/dev/plugins/skill-market/) — Customize content sources for the Skill Market, supporting filters and custom installation parsing (since 0.3.7)
+- [Integrate a skill marketplace](/en/docs/dev/plugins/skill-market/) — Customize content sources for the skill marketplace, supporting filters and custom installation parsing (since 0.3.7)
 - [Integrate MCP Market with Plugins](/en/docs/dev/plugins/mcp-market/) — Integrate custom content sources with MCP Manager using getDetail for installation configuration (since 0.3.7)
 - [Through Plugin Management Features and Application Entry Points](/en/docs/dev/plugins/features/) — Disable Built-in Features, Disable Applications, or Just Hide Application Entry Points (since 0.4.2)
 - [Provide Language Packs in Plugins](/en/docs/dev/plugins/locale/) — Use `resources.locales` to add or override interface text, now entry-free (since 0.4.2)

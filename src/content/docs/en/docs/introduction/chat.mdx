@@ -5,10 +5,12 @@ sidebar:
 title: Start your first task
 description: Start a conversation, attach files, and switch tasks in Desktop or the CLI.
 sourceSections:
-  start-a-task-in-desktop: ["在桌面端中发起任务对话","发起一个简单的对话"]
+  start-a-task-in-desktop: ["在桌面端中发起任务对话"]
+  start-a-desktop-conversation: ["发起一个简单的对话"]
   attach-an-image: ["在对话中附加图片"]
   attach-a-document: ["在对话中附加文件"]
-  start-a-task-in-the-cli: ["在-cli-中发起任务对话","发起一个简单的对话-1"]
+  start-a-task-in-the-cli: ["在-cli-中发起任务对话"]
+  start-a-cli-conversation: ["发起一个简单的对话-1"]
   attach-a-file-in-the-terminal: ["在-cli-对话中附加文件"]
 ---
 
@@ -16,9 +18,11 @@ sourceSections:
 
 ## Start a task in Desktop
 
+### Start a Desktop conversation
+
 Click **New** in the upper left. Existing tasks keep running in the background. They appear in the sidebar with the label **In progress**. Click a task to return to it, or search for a word in its title.
 
-![The new task screen](../../../../../assets/images/en/quickstart/desktop/home-new.jpg)
+![The new task screen](../../../../../assets/images/en/introduction/chat/simple.png)
 
 ### Attach an image
 
@@ -28,11 +32,17 @@ Drag an image from your file manager into the message box, or paste it with **Ct
 
 ### Attach a document
 
-Drag the file into the message box. For supported formats, a blue file tag appears and OpenDesk can read the contents when you send your message. Built-in formats include DOC, DOCX, XLS, XLSX, CSV, PPTX, ODT, ODP, ODS, PDF, OFD, and RTF.
+Drag the file into the message box.
 
-For other formats, OpenDesk inserts the path. If you have a suitable skill installed, OpenDesk can follow its instructions to read or process the file.
+- **Supported formats**
+  - A blue file tag appears. OpenDesk reads the file when you send the message.
+  - Built-in formats include DOC, DOCX, XLS, XLSX, CSV, PPTX, ODT, ODP, ODS, PDF, OFD, and RTF.
+
+- **Other formats.** OpenDesk inserts the path. If you have a suitable skill installed, OpenDesk can follow its instructions to read or process the file.
 
 ## Start a task in the CLI
+
+### Start a CLI conversation
 
 Once you have a default model, launch `opendesk` and type your request at the prompt.
 
@@ -44,10 +54,12 @@ These commands also work while a task is running:
 - `/switch` opens the task list. Use the arrow keys and press **Enter**, or type a keyword to filter the list.
 - `/stop` stops the current task, including tools that are still running.
 
-![The CLI suggests the switch command and shows its usage](../../../../../assets/images/en/introduction/chat/cli_switch.png)
+![The task switcher lists tasks and their status, with a field for filtering by title](../../../../../assets/images/en/introduction/chat/cli_switch.png)
 
 ### Attach a file in the terminal
 
 Drag a file into the terminal to insert its path. OpenDesk recognizes image extensions and sends those files as images. For other files, the CLI relies on installed skills to read or edit the contents.
 
+:::tip[Terminal support for drag and drop]
 Drag and drop depends on your terminal emulator. It has been tested in Windows Terminal and the built-in terminals on macOS and HarmonyOS PC. If drag and drop fails in your terminal emulator, report it in the [OpenDesk issue tracker](https://gitcode.com/openharmony-robot/OpenDesk/issues).
+:::

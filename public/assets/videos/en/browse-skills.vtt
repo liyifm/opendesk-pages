@@ -1,7 +1,19 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:06.000
-Open More, choose Skills, and select Built-in to see the skills included with OpenDesk.
+00:00:00.080 --> 00:00:04.900
+Ask OpenDesk to remind you to write a
+weekly report every Friday at 5 PM.
 
-00:00:06.000 --> 00:00:11.000
-Search for calendar to find the skill and read which operations it supports.
+00:00:05.080 --> 00:00:09.900
+OpenDesk checks the time and uses a
+skill to schedule the reminder.
+
+00:00:10.080 --> 00:00:12.900
+Check the day and time in the confirmation.
+
+00:00:13.080 --> 00:00:15.900
+Open Automations and select Weekly report.
+
+00:00:16.080 --> 00:00:20.900
+The details show that the reminder is
+enabled and when it will run next.

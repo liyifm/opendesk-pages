@@ -3,30 +3,27 @@ navGroup: Getting to know OpenDesk
 sidebar:
   order: 8
 title: Configure a search engine
-description: ""
+description: Choose search engines and configure web and academic search in Desktop or the CLI.
 ---
 
-Intelligence agents rely on search engines to acquire external information, and the quality of this information directly impacts the output quality of the agents. These information sources include:
+OpenDesk can search the web and academic sources for information that changes frequently or is missing from model training data.
 
-- Timely news, stock prices, weather updates, and more;
-- Technical details that are not included in the training data of the large model itself, or have a low weight and were not memorized;
-- ……
+- Current news, stock prices, or weather forecasts.
+- Technical details the model may not know or recall accurately.
 
-OpenDesk has built-in rich search engine integration capabilities, supporting web and academic searches. It can connect to the internet in real-time to retrieve information based on task needs, providing you with the latest and most accurate answers.
+## Search tools
 
-## Overview of Search Engines
-
-OpenDesk supports multiple search tools, with agents calling these tools to retrieve information.
+OpenDesk chooses a tool based on whether you provide a URL, ask a general question, or need academic papers.
 
 ![Search Engine Example](../../../../../assets/images/en/introduction/search/example.png)
 
-### WebFetch Web Fetch Tool
+### Fetch a page with WebFetch
 
-The agent can use the WebFetch tool to retrieve the content of a specified webpage at any time. This feature integrates multiple strategies including direct retrieval, Readability, and calling the third-party Jina Reader, to obtain webpage results that are easier for the large model to understand.
+WebFetch retrieves a page by URL. It can fetch the page directly, extract the main text with Readability, or use the third-party Jina Reader service to prepare content for the model.
 
 WebFetch is always available. There is no setting to turn it off.
 
-### WebSearch General Search Engine Tool
+### Search the web with WebSearch
 
 The agent can invoke a general-purpose search engine to retrieve information. On the desktop or in the CLI interface, you can set options to switch the search engine or disable this feature. To ensure that the search results do not confuse the agent, we currently only allow the use of one search engine at a time.
 
@@ -36,13 +33,13 @@ The list of search engines we currently support includes:
 - **DuckDuckGo** is free and searches by issuing HTTP requests and reading the resulting pages. It can return good results, but connections from mainland China may be unreliable.
 - **Baidu** is free. It sends HTTP requests and reads the resulting pages. Only Chinese-language search is supported.
 - [**Bocha**](https://open.bochaai.com/) is a paid search service based in China. Individual users receive a monthly free allowance.
-- [**Exa.ai**](https://exa.ai/) is a paid overseas search service, but personal users have a certain amount of free quota each month. It offers stable network access in the Chinese region and is relatively recommended.
-- [Tavily](https://www.tavily.com/) is a paid overseas search service, but personal users have a certain amount of free quota per month. There are network instability issues in the Chinese region.
-- [**Brave**](https://search.brave.com/) is a paid overseas search service, but personal users have a certain amount of free quota each month. There are network instability issues in the Chinese region.
+- [**Exa**](https://exa.ai/) is a paid service with a monthly free allowance for individuals. Connections from mainland China are generally reliable.
+- [**Tavily**](https://www.tavily.com/) is a paid service with a monthly free allowance for individuals. Connections from mainland China can be unreliable.
+- [**Brave**](https://search.brave.com/) is a paid service with a monthly free allowance for individuals. Connections from mainland China can be unreliable.
 
-### AcademicSearch academic search tool
+### Find papers with AcademicSearch
 
-To facilitate research usage by academic users and provide technical enthusiasts with the latest tech information, we also offer integration with common academic search engines. Currently, this includes ArXiv preprint search and DBLP.
+AcademicSearch finds preprints on arXiv and publication records in DBLP.
 
 If you don't need academic search tools, you can disable this option in the settings menu.
 
@@ -106,9 +103,11 @@ You can also enter the configuration interface using a slash command:
 
 1. Enter `/config` to open the settings interface
 2. Select **Search Settings**
-3. Add, modify, or delete search engines
+3. Enable web or academic search and choose the default engine for each.
 
-![Search Settings selected in the CLI configuration menu](../../../../../assets/images/en/introduction/search/cli_config.png)
+The first group controls web search, and the second controls academic search.
+
+![Search Settings submenu in the CLI](../../../../../assets/images/en/introduction/search/cli_config.png)
 
 ### Modify directly through the configuration file
 

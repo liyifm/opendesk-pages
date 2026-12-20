@@ -7,7 +7,7 @@ summary: "Find desktop and CLI hosts on the same account and operate their ACP s
 
 ## Highlights
 
-Compared to version 0.4.1, the following updates have been implemented in version 0.4.2:
+OpenDesk 0.4.2 includes the following changes since 0.4.1.
 
 ## New features
 
@@ -15,7 +15,7 @@ Compared to version 0.4.1, the following updates have been implemented in versio
 - The multi-language mechanism has been upgraded to a scalable language package. The language packages can be installed as plugins. In addition to the existing Chinese, English, German, French, Indonesian, and Turkish languages, Japanese, Korean, and Russian languages have also been added.
 - Plugin-provided skills can expose their own tools and MCP servers to the model on demand, reducing context usage.
 - Task search supports wildcards across titles, workspace paths, and message bodies. You can also search for the literal characters `*` and `?`.
-- Supports searching for content within conversations: It allows for full-text search of user messages, assistant text, and code blocks.
+- Added full-text search across user messages, assistant responses, and code blocks.
 - It supports reading-only preview of PDFs in the workspace on the right side.
 - Select “Continue from here” under an assistant message to resume from the text already generated if the response was interrupted by an error.
 - The macOS desktop app supports automatic updates. An Android build is now available and will be released regularly.
@@ -45,7 +45,7 @@ Compared to version 0.4.1, the following updates have been implemented in versio
 - Date searches in the recent-tasks tool now use day boundaries in the local time zone. Using UTC boundaries could omit matching tasks.
 - The edit tool now changes only matched lines. It previously trimmed trailing whitespace throughout the file, adding unrelated changes to the diff.
 - Fixed spreadsheet number formatting for the system locale and date handling for workbooks that use the 1904 date system.
-- Fixed the issue where the color output of commands was lost when the Cli inline shell panel was used. Now, ANSI color codes are retained, while still ensuring proper recognition of the current directory and coloring of stderr messages.
+- Fixed the issue where the color output of commands was lost when the CLI inline shell panel was used. Now, ANSI color codes are retained, while still ensuring proper recognition of the current directory and coloring of stderr messages.
 - Fixed the issue caused by background rendering delays. The tool’s results and compressed content are now stored in external storage, and loaded as needed at startup.
 - Fixed the issue where loading multiple images at once caused memory overflow.
 - Fixed parsing errors in parallel streaming tool calls, and addressed the issue where uppercase input values caused no recommendations due to case-sensitive handling of text skill names and slash completion.

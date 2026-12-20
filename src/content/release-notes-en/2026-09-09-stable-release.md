@@ -7,7 +7,7 @@ summary: "Connect and dispatch external agents through ACP. Messaging channels n
 
 ## Highlights
 
-Compared to version 0.3.5, the following updates have been implemented in version 0.3.6:
+OpenDesk 0.3.6 includes the following changes since 0.3.5.
 
 ## Interface and usability
 
@@ -32,7 +32,7 @@ Compared to version 0.3.5, the following updates have been implemented in versio
 - Background browser automation now runs separately from user browsing sessions. It can focus elements within a page without taking focus away from the user’s window.
 - Fixed the issue where navigation on the page failed after navigating from the homepage.
 - Plugin: Fixed issues related to network proxy settings during plugin installation and handling of npm SSL certificates.
-- Resolved the issue where the Shell tool is lost when running OpenDesk Cli on HarmonyOS PCs.
+- Resolved the issue where the Shell tool is lost when running OpenDesk CLI on HarmonyOS PCs.
 - The tool is capable of automatically correcting errors when the tool name contains a single character deviation.
 - When a `skillCallTool` call is missing its tool name, OpenDesk can infer it from the argument names supplied by the model.
 - Fixed the issue where legitimate JSON objects failed to be parsed due to a bug in the third-party library jsonRepair.

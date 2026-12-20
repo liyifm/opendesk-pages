@@ -3,14 +3,14 @@ navGroup: Plugin development
 sidebar:
   order: 54
 title: Integrate a skill marketplace
-description: "Integrate custom content sources into the skill market through plugins: search, filters, installation parsing, and branding organization methods."
+description: Add a skill marketplace with custom search, filters, installation rules, and branding.
 ---
 
 import VersionNote from '../../../../../../components/VersionNote.astro';
 
 <VersionNote since="0.3.7" />
 
-The content source (referred to as Registry in the API) is known as a "market source" within the skill market. Each content source corresponds to a specific market tab, providing interfaces for searching and installing content. Through the `registry` capability and `ctx.registry.registerSkillRegistry`, plugins can integrate any skill site as a content source in the skill market. These content sources have the same weight as built-in content sources in terms of UI, agent tools, and the installation process.
+Each skill registry has its own marketplace tab for finding and installing skills. Declare the `registry` capability and call `ctx.registry.registerSkillRegistry` to add a source. Plugin registries work like built-in sources in the UI, agent tools, and installation flow.
 
 The built-in content sources in OpenDesk are plugins organized by brand: [\`matrix\`](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/matrix) and [\`modelscope\`](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/modelscope). These sources integrate both MCP and skill-based content. [\`clawhub\`](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/clawhub) and [\`skillhub\`](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/skillhub) each provide a skill-based content source that can be used as a reference for implementation.
 

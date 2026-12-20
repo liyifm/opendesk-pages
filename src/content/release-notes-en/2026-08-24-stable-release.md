@@ -17,12 +17,12 @@ In comparison to version 0.3.3, the following updates have been implemented in v
 
 ## New features
 
-- Introduce the plugin system and related plugin development skills. Developers can create plugins in OpenDesk through conversations.
-- Implement a universal Tailcard mechanism for conversations, allowing the insertion of tail-end prompts during LLM conversations to improve compliance with instructions.
-- Supports automatic identification of common file types in the dialog interface, allowing the preview interface on the right to be opened automatically.
+- Introduced the plugin system and plugin development skills. You can now create plugins by describing what you need in OpenDesk.
+- Added Tailcard support to append instructions to model requests and improve instruction following.
+- Added automatic file type detection in conversations so supported files open in the preview panel on the right.
 - In the preview interface on the right side, it supports the preview and editing of Word, Excel documents, as well as code files. Basic features such as highlighting code and folding sections are also available.
 - The `use-harmony` skill can automate multiple HarmonyOS devices at the same time.
-- Supports configuring models using environment variables for the Cli version.
+- Added support for configuring CLI models through environment variables.
 
 ## Other fixes
 

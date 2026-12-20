@@ -10,9 +10,11 @@ import EnglishWalkthrough from '../../../../../components/EnglishWalkthrough.ast
 
 Open **File System** in the lower-left corner of OpenDesk Desktop to configure the **Smart File System**, OpenDesk’s on-device knowledge base. It scans the local directories you select, extracts their text, and builds an index so the agent can find passages by meaning.
 
-The index is stored on your device. When the agent answers a question, it sends only the relevant passages it retrieves to the language model.
+OpenDesk scans and parses files locally and stores the index on your device. Whether text leaves your device depends on the embedding and chat models you choose.
 
-<EnglishWalkthrough name="index-folders" title="Add a folder to the local index" />
+<EnglishWalkthrough name="index-folders" title="Index local notes and trace an answer to its source files">
+  With an embedding model configured, index the **Training Notes** folder. Ask why deleting a Linux log file might leave disk space in use, then check the answer against the two passages OpenDesk cites.
+</EnglishWalkthrough>
 
 ## Principle of Operation
 
@@ -80,4 +82,4 @@ Changing the embedding model automatically rebuilds the index. During the reinde
 
 **Will the file contents be uploaded?**
 
-No. The scanning, parsing, and indexing are all done locally, and only relevant fragments are sent to the large model.
+If you use a remote embedding service, it receives filenames and selected passages during indexing and your query text during search. A remote chat model may also receive relevant passages with your question. Check both service endpoints before adding folders that contain sensitive information.

@@ -81,11 +81,14 @@ Both methods require the `bundleName` of a registered system or user app. An unk
 
 ## Lifecycle semantics
 
-OpenDesk keeps these settings in memory. Call the method in `setup()` on each startup to reapply the change.
+OpenDesk keeps these settings in memory.
 
-Each call creates a separate registration. If two plugins disable the same feature, it stays disabled until both release their registrations. The same rule applies to repeated calls from one plugin: three calls create three registrations to release.
+- Call the method in `setup()` on each startup to reapply the change.
 
-The host releases a plugin’s registrations when the plugin is disabled or uninstalled, or when the host reloads. This cleanup works even if the plugin discards the return values.
+- Each call creates a separate registration. If two plugins disable the same feature, it stays disabled until both release their registrations.
+- The same rule applies to repeated calls from one plugin: three calls create three registrations to release.
+
+- The host releases a plugin’s registrations when the plugin is disabled or uninstalled, or when the host reloads. This cleanup works even if the plugin discards the return values.
 
 ~~~js
 export default definePlugin({

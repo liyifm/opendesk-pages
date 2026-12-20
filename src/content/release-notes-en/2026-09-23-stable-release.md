@@ -7,7 +7,7 @@ summary: "Adds the Windows dynobox sandbox and support for custom MCP and skill 
 
 ## Highlights
 
-Compared to version 0.3.6, version 0.3.7 includes the following improvements:
+OpenDesk 0.3.7 includes the following changes since 0.3.6.
 
 ## Interface and usability
 
@@ -21,7 +21,7 @@ Compared to version 0.3.6, version 0.3.7 includes the following improvements:
 
 ## New features
 
-- Both the desktop interface and Cli allow users to select the Shell to be used when executing commands in the settings interface.
+- Both the desktop interface and CLI allow users to select the Shell to be used when executing commands in the settings interface.
 - On the Windows desktop, when users use PowerShell, dynamic sandboxing and file deletion/recuperation functions are supported. Once these functions are enabled, files deleted by the agent will be automatically sent to the recycle bin.
 - The MCP and skill registry have been decoupled into independent plugins. The plugin system now includes a new "Appearance" feature, allowing users to customize the name, icon, and description text of OpenDesk through plugins.
 - The task supports batch import and export capabilities.
@@ -37,7 +37,7 @@ Compared to version 0.3.6, version 0.3.7 includes the following improvements:
 - The grep tool has been modified to perform streaming operations, thereby reducing memory usage when scanning large directories.
 - Fixed focus conflicts when switching models and fixed changes to reasoning effort being ignored within a task.
 - OpenDesk now resolves the reasoning budget at the start of each turn so the effort level stays consistent across iterations. DeepSeek-v4.1-flash no longer offers medium reasoning effort.
-- Fixed the issue where information in the Cli status bar failed to update promptly.
+- Fixed the issue where information in the CLI status bar failed to update promptly.
 - Fixed the issue where POSIX absolute paths were incorrectly resolved to disk letters during permission verification. Now, shell command paths are standardized before permission checks.
 - Fixed the issue where the short name for the Windows file authorization button was displayed incorrectly.
 - Embedding model checks now honor the configured timeout. If no embedding model is configured, OpenDesk leaves the semantic search tool unregistered.
@@ -63,7 +63,7 @@ Compared to version 0.3.6, version 0.3.7 includes the following improvements:
 - Provides scripts for running and packaging applications based on the Kirin Linux platform.
 - Fixed installing a new Windows desktop version over an existing older installation.
 - Fixed the issue where file cards generated on Windows systems point to non-existent paths.
-- Supports automatic updates for Windows desktop environments.
+- Added automatic updates for Windows Desktop.
 
 ## How to upgrade
 

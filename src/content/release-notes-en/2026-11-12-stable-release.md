@@ -7,7 +7,7 @@ summary: "Approvals and questions return to the channel that started the turn. O
 
 ## Highlights
 
-Compared to version 0.3.10, the following updates have been implemented in version 0.4.1:
+OpenDesk 0.4.1 includes the following changes since 0.3.10.
 
 ## New features
 

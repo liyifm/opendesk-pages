@@ -35,7 +35,7 @@ Both the manifest and entry object need to declare the `registry` capability:
 | --- | --- | --- |
 | `registry.fetch` | `function` | Use this function for all network requests in the registry implementation. It uses the OpenDesk proxy settings. |
 | `registry.registerMcpRegistry` | `function` | Integrate an MCP content source and return PluginRegistration |
-| `registry.registerSkillRegistry` | `function` | Integrate a skill content source, see [Integrating Skill Market via Plugin](/en/docs/dev/plugins/skill-market/) |
+| `registry.registerSkillRegistry` | `function` | Integrate a skill content source, see [Integrate a skill marketplace](/en/docs/dev/plugins/skill-market/) |
 
 Choose a registry `id` that is unique across plugins. It serves as the prefix for `installUrl`. The host makes the registry available through the MCP Manager and agent tools such as `listMcpRegistries`, `searchMcpRegistry`, and `installFromRegistry`. If you disable the plugin, the host removes its registry from the marketplace on reload. Reopen an existing marketplace page to see the change.
 

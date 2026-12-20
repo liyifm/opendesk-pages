@@ -1,10 +1,32 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:06.000
-Ask OpenDesk to add DeepWiki. Include the server address and ask which tools it provides.
+00:00:00.080 --> 00:00:03.717
+Ask OpenDesk to find the
+DeepWiki MCP server
 
-00:00:06.000 --> 00:00:10.000
-OpenDesk loads the management skill and connects to the server.
+00:00:03.717 --> 00:00:06.900
+online and install it over streamable HTTP.
 
-00:00:10.000 --> 00:00:15.000
-Check the result for the connection status and the tools available from DeepWiki.
+00:00:07.080 --> 00:00:11.900
+Press Enter. OpenDesk loads the
+skill for managing servers.
+
+00:00:12.080 --> 00:00:15.900
+It searches the web for the
+official DeepWiki server address.
+
+00:00:16.080 --> 00:00:19.900
+It checks the setup
+instructions before making changes.
+
+00:00:20.080 --> 00:00:23.900
+OpenDesk adds the server to
+the MCP configuration.
+
+00:00:24.080 --> 00:00:27.900
+Check the connection status and the
+server address in the reply.
+
+00:00:28.080 --> 00:00:33.900
+Three tools are available. Start a new
+session to ask questions or read the wiki.

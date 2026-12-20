@@ -7,7 +7,7 @@ summary: "Linux and OpenHarmony gain dynamic sandboxing and a recycle bin for ac
 
 ## Highlights
 
-Compared to version 0.3.7, the following updates have been implemented in version 0.3.8:
+OpenDesk 0.3.8 includes the following changes since 0.3.7.
 
 ## Interface and usability
 
@@ -18,9 +18,9 @@ Compared to version 0.3.7, the following updates have been implemented in versio
 - 
 ## New features
 
-- Implementing dynamic terminal sandboxing on the Linux platform through user-mode file system.
-- Implementing dynamic sandboxing for terminals under OpenHarmony based on libc user-level hooks (supports zsh/bash);
-- Supports the File Recycle Bin function. It allows users to backup files that have been deleted by agents. These files can be retrieved through the Recycle Bin interface within 7 days. To utilize this feature, users need to enable the Sandbox feature in their task settings and select the option to “save deleted files to the Recycle Bin”.
+- Added dynamic terminal sandboxing on Linux using a userspace file system.
+- Added dynamic terminal sandboxing on OpenHarmony using user-space libc hooks for zsh and bash.
+- Added a recycle bin for files deleted by the agent. To restore deleted files for up to seven days, enable the sandbox and the recycle bin option in task settings.
 - The built-in browser now includes a new account and password management feature: it identifies the login form and asks whether the password should be saved. The password is encrypted and stored by the system. A “clear password” option is also available in the task browser menu.
 - In the plugin system, the hook parameter `shell.env` now includes additional information about the shell type used (bash/zsh/powershell). Plugins can inject environment variables based on the actual shell being used.
 
@@ -52,7 +52,7 @@ Compared to version 0.3.7, the following updates have been implemented in versio
 - Fixed the issue where the estimation of image information tokens was inaccurate.
 - Fixed text enclosed in tildes unexpectedly appearing with strikethrough in the desktop task view.
 - When connecting to third-party intelligent agents via ACP, idle connections are automatically released to prevent exhaustion of the maximum number of sockets per host.
-- Built-in skills are loaded based on the configured platform. Skills that rely on the host's inline rendering capabilities are no longer injected into Cli.
+- Built-in skills are loaded based on the configured platform. Skills that rely on the host's inline rendering capabilities are no longer injected into CLI.
 - OpenDesk now automatically recovers from a GPU renderer failure to avoid a prolonged blank window.
 - Fixed the issue where telemetry initialization failed in certain environments due to missing dependencies.
 - When the width of the left sidebar becomes insufficient, the buttons automatically hide, leaving only the icons visible. The target panel still displays properly on narrow widths.

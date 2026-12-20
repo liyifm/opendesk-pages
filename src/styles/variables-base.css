@@ -51,7 +51,8 @@ a {
   color: inherit;
 }
 
-img {
+img,
+.content-page video {
   display: block;
   max-width: 100%;
   height: auto;

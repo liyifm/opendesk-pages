@@ -25,8 +25,8 @@ The current `OPENDESK_PLUGIN_HOOK_NAMES` exposes the following Hook names (For T
 
 | Grouping | Hook Name | Triggering time |
 | --- | --- | --- |
-| Dialogue | `chat.headers` | Append or modify the HTTP header before requesting the current model. |
-| Dialogue | `chat.params` | Adjust the inference intensity and maximum output tokens before requesting the current model. |
+| Chat | `chat.headers` | Append or modify the HTTP header before requesting the current model. |
+| Chat | `chat.params` | Adjust reasoning effort and maximum output tokens before requesting the current model. |
 | Tasks | `task.review` | When the main task enters the session review phase, all visible conversations within this review scope will be displayed. |
 | Skills | `skill.load.before` | Runs when the agent explicitly loads a skill. The callback can deny the load. |
 | Skills | `skill.load.after` | Triggered after a certain Skill is successfully loaded. Used solely for monitoring and auditing purposes. |

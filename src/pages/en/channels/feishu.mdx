@@ -4,6 +4,9 @@ title: Connect OpenDesk to Feishu
 description: Create or connect a Feishu bot and pair it with OpenDesk.
 ---
 
+import originalFeishuStatus from '../../../assets/images/channels/feishu/ready.jpg?url';
+import FeishuWalkthrough from '../../../components/FeishuWalkthrough.astro';
+
 <article class="content-page channel-page">
 
 # Connect OpenDesk to Feishu
@@ -12,7 +15,7 @@ Scan a QR code to create a Feishu bot and connect it to OpenDesk. You can then s
 
 ## 1. Update OpenDesk
 
-Run `opendesk` in a terminal, enter `/upgrade`, and select the latest nightly build.
+Run `opendesk` in a terminal, enter `/upgrade`. Install the update if one is available. The screenshot shows 0.4.3 reporting that it is up to date.
 
 ![](../../../assets/images/en/common/upgrade_nightly.jpg)
 
@@ -20,16 +23,7 @@ Run `opendesk` in a terminal, enter `/upgrade`, and select the latest nightly bu
 
 Ask OpenDesk to connect to Feishu.
 
-The video shows OpenDesk loading its built-in skills, installing the Feishu plugin, and displaying the authorization QR code issued by Feishu.
-
-<div class="media-frame">
-  <iframe
-    src="https://customer-7wpzwu0ylfwcn3bl.cloudflarestream.com/471941b3a624686f15868071be11cdb7/iframe?poster=https%3A%2F%2Fcustomer-7wpzwu0ylfwcn3bl.cloudflarestream.com%2F471941b3a624686f15868071be11cdb7%2Fthumbnails%2Fthumbnail.jpg%3Ftime%3D%26height%3D600"
-    loading="lazy"
-    allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
-    allowFullScreen
-  ></iframe>
-</div>
+<FeishuWalkthrough />
 
 Open Feishu on your phone and scan the code.
 
@@ -40,9 +34,9 @@ Open Feishu on your phone and scan the code.
 
 OpenDesk completes the setup automatically. Quit and restart it to connect. After about two to three seconds, a confirmation appears in the upper left and a Feishu icon appears in the status bar.
 
-![Successful Feishu connection](../../../assets/images/en/channels/feishu/ready-illustration.png)
+![Diagram showing where to check the Feishu ready notification and status indicator](../../../assets/images/en/channels/feishu/connection-status.svg)
 
-*Illustration of the Feishu connection indicator in OpenDesk.*
+*Connection status diagram. <a href={originalFeishuStatus}>View the original Chinese screenshot</a>.*
 
 ## 3. Connect an existing bot
 
@@ -54,7 +48,7 @@ If you already have a bot, open the [Feishu developer console](https://open.feis
 
 Ask OpenDesk to connect to that bot using its credentials.
 
-![Configuring the existing bot](../../../assets/images/en/channels/feishu/config-existing-bot-illustration.png)
+![Configuring the existing bot](../../../assets/images/en/channels/feishu/config-existing-bot.png)
 
 *Example conversation for connecting an existing Feishu bot.*
 

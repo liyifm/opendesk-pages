@@ -7,7 +7,7 @@ summary: "Desktop adopts a new design system. Combine models to improve performa
 
 ## Highlights
 
-Compared to version 0.3.1, the following updates have been implemented in version 0.3.2:
+OpenDesk 0.3.2 includes the following changes since 0.3.1.
 
 ### Interface and usability
 
@@ -19,9 +19,9 @@ Compared to version 0.3.1, the following updates have been implemented in versio
 
 ### New features
 
-- Supports configuring both default visual models and fast dialogue models.
+- Added settings for a default vision model and a fast chat model.
 - With a default vision model configured, a coding model without image support, such as glm-5.2, can use `AskImage` to have the vision model read and analyze an image.
-- After configuring the fast dialogue model, tasks such as code repository exploration, automatic task naming, and recovery from interruptions can be handled efficiently using this model. This helps reduce the user’s token costs.
+- OpenDesk can use the fast chat model to explore repositories, name tasks, and resume interrupted work, reducing token costs.
 
 ### Improvements
 
@@ -38,7 +38,7 @@ Compared to version 0.3.1, the following updates have been implemented in versio
 - Fixed a failure to reload invalidated file-cache state when rolling back messages.
 - Fixed a missing `arg_string` when a tool call contained arguments that OpenDesk could repair.
 - The workspace modal dialog box supports a native file selector.
-- (Cli) Improved the display of the /model command. Now, it’s possible to select models directly from the pop-up window.
+- (CLI) Improved the display of the /model command. Now, it’s possible to select models directly from the pop-up window.
 
 ## How to upgrade
 

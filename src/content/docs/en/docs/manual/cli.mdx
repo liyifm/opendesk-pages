@@ -6,7 +6,7 @@ title: CLI manual
 description: "Complete instructions for using OpenDesk CLI"
 ---
 
-OpenDesk CLI is the command-line version of OpenDesk. It provides a text-based user interface through the terminal, allowing you to utilize all the powerful features of OpenDesk without needing to launch full desktop applications. It supports natural dialogue with AI assistants, task management, file manipulation, and other functions.
+Use OpenDesk CLI to chat with the agent, manage tasks, and work with files directly in your terminal.
 
 ## Table of Contents
 
@@ -26,7 +26,7 @@ OpenDesk CLI is the command-line version of OpenDesk. It provides a text-based u
 
 If you haven’t installed OpenDesk yet, please refer to the [Quick Start Guide](/en/docs/quickstart/cli/) to learn how to install, configure, and run it for the first time.
 
-> 💡 **Tip**: Most configurations can be completed through natural language dialogue, without the need for manual editing of configuration files. If you encounter any issues, simply ask the AI to “configure xxx for me”.
+> 💡 **Tip**: You can change most settings by asking OpenDesk. For example, try “Set up a search engine for me.”
 
 ### It takes only 30 seconds to get started.
 
@@ -494,7 +494,7 @@ Enable AI to quickly locate files through semantic search.
 
 OpenDesk is compatible with the standards set by Anthropic Agent Skills. It supports installation from multiple sources.
 
-**Installation Method**: Install via direct dialogue.
+Ask OpenDesk to install it.
 
 ```
 Install the xxx skill
@@ -540,6 +540,12 @@ OpenDesk will automatically search for, configure, and install the necessary com
 ```bash
 /quickpass config base  # Basic configuration
 /quickpass config all   # All configurations
+```
+
+Example export (contents omitted):
+
+```text
+[[OpenDesk basic configuration -- <CONFIGURATION OMITTED>]]
 ```
 
 To import the configuration, paste the entire QuickPass export into the CLI input field and press **Enter**.
@@ -668,7 +674,7 @@ Approve a user’s pairing request
 
 **Typical applications**:
 - Keep AI online 24/7
-- Dialogue with AI through Feishu/Weixin
+- Chat with OpenDesk through Feishu or Weixin.
 - Team collaboration and notification delivery
 
 #### Knowledge base management

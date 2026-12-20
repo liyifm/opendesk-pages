@@ -6,18 +6,18 @@ title: Run long-running tasks
 description: ""
 ---
 
-# Goal-driven task automatic evaluation and continuous advancement capability
+# How OpenDesk tracks a goal
 If a task requires many steps, frequent result checks, or may take a long time to complete, you can create a **Goal** for it.
 
-After creating a Goal, OpenDesk will continue to push tasks forward and automatically check if the goal has been achieved before the end of each execution. You don't need to repeatedly send "continue" at the end of each round — the Goal will drive the next iteration on its own until the goal is completed or you need to intervene in the decision-making process.
+At the end of each run, OpenDesk checks whether it has met your goal. It continues automatically until the work is complete or it needs a decision from you.
 
-## Tasks suitable for using the Goal mechanism
-Tasks suitable for Goal typically have clear end-state acceptance criteria, allowing large models to validate whether these criteria are met during the workflow. They often possess the following characteristics:
+## When to use a goal
+Choose a task with a clear outcome that the model can verify as it works. Look for these characteristics.
 
-- **Success Criteria Can Be Expressed** —— You can state in one sentence when "it's done," for example:
-All tests pass / all files follow the naming convention / the document includes every required section / the queue is empty
-- **Multi-step Approach** —— Tasks cannot be completed in one step and require repeated attempts, corrections, and advancements.
-- **Self-Verification Loop** —— After completing a task, the large model can check if the results meet the criteria.
+- **Clear success criteria**. You can describe the expected outcome in one sentence.
+  Examples include passing all tests, following a naming convention for every file, including all required sections in a document, or clearing a queue.
+- **Multiple steps**. The task takes several attempts or requires corrections along the way.
+- **Verifiable results**. The model can check its work against your criteria.
 
 For example:
 
@@ -66,7 +66,7 @@ When a Goal is executing, you can continue to send plain text messages. These te
 
 ![Add Supplementary Information](../../../../../assets/images/en/advanced/long-horizon/goal/gui_goal_supplement_queue.png)
 
-If you choose to send immediately, the text message will be added as supplementary information to the current Goal, rather than a new independent task. OpenDesk will read the supplementary content after the current tool execution and continue to advance based on it.
+If you choose **Steer**, the text message will be added as supplementary information to the current Goal, rather than a new independent task. OpenDesk will read the supplementary content after the current tool execution and continue to advance based on it.
 ![Execute Supplemental Information](../../../../../assets/images/en/advanced/long-horizon/goal/gui_goal_supplement.png)
 
 Note that during the execution of a Goal, images and attachments cannot be added as supplementary information. You can first provide the requirements in text, or pause or clear the Goal before sending the attachments as you would for a regular task.
@@ -120,11 +120,11 @@ Before the end of each work cycle, the CLI displays the evaluation process and r
 
 ### During execution, supplement information
 
-Type a plain-text message to add information to the running goal.
+Type a plain-text follow-up while the goal is running. With the default follow-up behavior, press **Ctrl+Enter** to steer the current task or **Enter** to queue the message.
 
-![cli Supplement Goal](../../../../../assets/images/en/advanced/long-horizon/goal/cli_supplement_goal.png)
+![Follow-up instructions added to a running CLI goal](../../../../../assets/images/en/advanced/long-horizon/goal/cli_supplement_goal.png)
 
-The CLI will prompt "Goal is executing, your message has been added as supplementary information and will take effect after the current tool completes." Supplementary messages will not enter the regular message waiting queue.
+The prompt below the goal panel shows the active keyboard shortcuts.
 
 Send follow-up messages as text while a goal is running. To send an image or file, pause or clear the goal first.
 

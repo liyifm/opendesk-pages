@@ -36,10 +36,8 @@ docker compose up -d
 
 启动后访问 Langfuse UI：`http://localhost:3000`，按引导完成管理员账号注册并创建项目，同样在 **Project Settings → API Keys** 中生成 API Key。
 
-:::note[📷 截图占位]
-**待补充截图**：Langfuse 项目设置中的 **API Keys** 页面（展示 Public Key `pk-lf-...` 与 Secret Key `sk-lf-...` 的生成入口）。
-建议路径：`src/assets/images/langfuse/api-keys.png`
-:::
+{/* **待补充截图**：Langfuse 项目设置中的 **API Keys** 页面（展示 Public Key `pk-lf-...` 与 Secret Key `sk-lf-...` 的生成入口）。
+建议路径：`src/assets/images/langfuse/api-keys.png` */}
 
 ### 验证服务运行状态
 
@@ -72,10 +70,8 @@ Langfuse 的配置存储在 `setting.json` 的 `telemetry.langfuse` 下。OpenDe
    - **导出模式**：`batched`（批量）或 `immediate`（立即），见下方字段说明
 4. 开启 **启用此端点** 并保存，配置即时生效，无需重启应用
 
-:::note[📷 截图占位]
-**待补充截图**：桌面端 **设置 → 通用设置 → 遥测设置** 中，协议切换为 `Langfuse` 后的端点表单（服务地址、公钥、私钥、导出模式等字段）。
-建议路径：`src/assets/images/langfuse/guiconfig.png`
-:::
+{/* **待补充截图**：桌面端 **设置 → 通用设置 → 遥测设置** 中，协议切换为 `Langfuse` 后的端点表单（服务地址、公钥、私钥、导出模式等字段）。
+建议路径：`src/assets/images/langfuse/guiconfig.png` */}
 
 与 OTel 一样，配置变更时 OpenDesk 会热重载遥测 SDK——先关闭旧端点并刷新待发送的数据，再根据新配置重新初始化。整个过程无需重启。
 
@@ -88,10 +84,8 @@ Langfuse 的配置存储在 `setting.json` 的 `telemetry.langfuse` 下。OpenDe
 - 选择已有端点可编辑或删除
 - 保存后自动热重载
 
-:::note[📷 截图占位]
-**待补充截图**：CLI `/config` → **遥测设置** 中协议选择 `langfuse` 的新增/编辑端点表单。
-建议路径：`src/assets/images/langfuse/cliconfig.png`
-:::
+{/* **待补充截图**：CLI `/config` → **遥测设置** 中协议选择 `langfuse` 的新增/编辑端点表单。
+建议路径：`src/assets/images/langfuse/cliconfig.png` */}
 
 ### 直接编辑 setting.json 添加配置
 
@@ -220,10 +214,8 @@ task.turn                              Trace：一个对话回合
 3. 点击任意一条 Trace 查看完整的观察树：展开 `LLM.__call` 可查看模型输入输出与 Token 用量，展开工具 Observation 可查看工具参数与结果
 4. 在 **Cost Analytics** 等面板中按模型、时间维度统计 Token 消耗与费用
 
-:::note[📷 截图占位]
-**待补充截图**：Langfuse UI 中的 Trace 详情页，展示 `task.turn → session.llm.ai.streamText → doStream → LLM.__call / 工具` 的观察树。
-建议路径：`src/assets/images/langfuse/trace-hierarchy.png`
-:::
+{/* **待补充截图**：Langfuse UI 中的 Trace 详情页，展示 `task.turn → session.llm.ai.streamText → doStream → LLM.__call / 工具` 的观察树。
+建议路径：`src/assets/images/langfuse/trace-hierarchy.png` */}
 
 ## 当前限制
 

@@ -50,12 +50,10 @@ Options like `--port`, `--hostname`, `--cors`, `--password`, and `--username` ar
 
 ### Manual verification
 
-Directly run the command `opendesk serve --mode acp` in the terminal. If the cursor stops moving and there are no error messages displayed, it means that the service is ready. Messages sent from the ACP client will be transmitted through stdin/stdout. To exit, press Ctrl+C.
+Run `opendesk serve --mode acp` in your terminal. The server is ready when it waits for input without reporting errors. The ACP client communicates over stdin and stdout. Press `Ctrl+C` to exit.
 
-:::note[📷 Screenshots for placement purposes only]
-**Images to be added:** Diagram showing the ACP architecture. ACP clients such as VS Code and Zed communicate with the OpenDesk Agent through the child process’s stdin/stdout (NDJSON JSON-RPC). The diagram illustrates the flow of messages: initialize → session/new → session/prompt → session/update.
-Recommended path: `src/assets/images/dev/acp/architecture.png`
-:::
+{/* **Images to be added:** Diagram showing the ACP architecture. ACP clients such as VS Code and Zed communicate with the OpenDesk Agent through the child process’s stdin/stdout (NDJSON JSON-RPC). The diagram illustrates the flow of messages: initialize → session/new → session/prompt → session/update.
+Recommended path: `src/assets/images/dev/acp/architecture.png` */}
 
 ## Protocol capabilities (initialize)
 
@@ -145,11 +143,11 @@ Switching between execution modes. The OpenDesk main agent supports the followin
 | `readonly` | Read-only mode. Only read operations are allowed. |
 | `unlimited` | Full permissions have been granted. |
 
-After the switch is successful, OpenDesk will send a notification called `current_mode_update` to update the UI on the client side. Additionally, when the agent in Plan mode finishes drafting a plan and asks for approval, it can also initiate a mode change (see [Interactive Forms](#interactive-forms-elicitation-methods)).
+When the mode changes, OpenDesk sends `current_mode_update` so the client can update its UI. The agent can also request a mode change when it submits a plan for approval (see [Interactive forms](#interactive-forms-elicitation-methods)).
 
 ### session/set_model
 
-Switching between session models (the unstable extension method in ACP). `modelId` must be a configured **chat model alias**; otherwise, an “invalid params” error will be returned. After the switch is successful, the model will be persisted as the ACP default for subsequent new sessions.
+This experimental ACP extension changes the model for the session. Set `modelId` to a configured **chat model alias**. An unknown alias returns an “invalid params” error. After switching models, OpenDesk saves the selected model as the default for new ACP sessions.
 
 If the `--model` parameter is specified during startup, the model will be locked. In this case, any attempt to switch to another model will result in an “invalid params” error (e.g., `model is locked to: <alias>`). Requesting the already locked alias succeeds.
 
@@ -218,10 +216,8 @@ Similar to the desktop version/CLI, OpenDesk will ask for permission before perf
 
 Treat a `cancelled` response as a denial, including when the user closes the dialog or sends `session/cancel`. Clients can display the supplied `title`, `kind`, `locations`, and `rawInput`. The latter includes resources awaiting approval and the prefixes the user can choose to remember.
 
-:::note[📷 Screenshots for placement purposes only]
-**Screenshots are pending:** The permission dialog box for OpenDesk in VS Code (with buttons to “Allow once”, “Always allow”, and “Reject”).
-Recommended path: `src/assets/images/dev/acp/permission-prompt.png`
-:::
+{/* **Screenshots are pending:** The permission dialog box for OpenDesk in VS Code (with buttons to “Allow once”, “Always allow”, and “Reject”).
+Recommended path: `src/assets/images/dev/acp/permission-prompt.png` */}
 
 ## Interactive forms (elicitation methods)
 
@@ -230,10 +226,8 @@ In addition to permission confirmation, OpenDesk involves two types of interacti
 - **AskUser**: The agent asks the user questions that involve multiple-choice options/forms (e.g., when the user needs to make choices between several options).
 - **Exit Plan Mode (ExitPlanMode):** In Plan mode, the agent submits plans for user confirmation. After confirmation, you can switch to “standard” mode for standard execution, or “solo” mode for efficient execution. OpenDesk will then send the `current_mode_update` message.
 
-:::note[📷 Screenshots for placement purposes only]
-**Screenshots are pending:** The Plan mode interface in VS Code shows the plan summary along with options for “Standard Mode Execution”, “Efficiency Mode Execution”, or “Stay in Plan Mode”.
-Recommended path: `src/assets/images/dev/acp/exit-plan-mode.png`
-:::
+{/* **Screenshots are pending:** The Plan mode interface in VS Code shows the plan summary along with options for “Standard Mode Execution”, “Efficiency Mode Execution”, or “Stay in Plan Mode”.
+Recommended path: `src/assets/images/dev/acp/exit-plan-mode.png` */}
 
 ## Known limitations
 

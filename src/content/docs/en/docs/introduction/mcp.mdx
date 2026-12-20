@@ -8,7 +8,7 @@ description: Install and manage MCP servers in OpenDesk and learn how it loads t
 
 import EnglishWalkthrough from '../../../../../components/EnglishWalkthrough.astro';
 
-MCP (Model Context Protocol) is an open protocol that enables large models to dynamically extend their capabilities. Through MCP, OpenDesk can connect to third-party MCP Servers, integrating their tools into the context of the agent. This allows OpenDesk to acquire new abilities continuously without upgrading its core—such as querying knowledge bases, operating third-party systems, or retrieving specific domain data.
+The Model Context Protocol (MCP) lets OpenDesk use tools from third-party servers. These tools can query knowledge bases, interact with external systems, or retrieve domain-specific data without an upgrade to OpenDesk itself.
 
 Desktop and the CLI share OpenDesk’s built-in MCP manager (McpMgr). You can add and manage MCP servers in conversation. This guide starts with everyday use and then explains how OpenDesk loads tools in stages for larger servers.
 
@@ -33,13 +33,15 @@ Desktop has integrated with MCP Registry. You can directly install MCP services 
 
 ![MCP Registry Installation Interface](../../../../../assets/images/en/introduction/mcp/registry_install.png)
 
+The Matrix registry supplies its own names and descriptions. Some entries appear in Chinese in the English interface.
+
 Here you can browse the available MCP lists, view the introduction and required parameters for each MCP, and click install to connect it seamlessly.
 
 ### In the settings interface, manually manage
 
-Besides the conversational installation, you can also manually manage installed MCP Server via the settings interface: Go to the settings page and find the MCP Server entry.
+Open **More → MCP → Installed** to manage the servers you have added. The screenshot shows a connected checklist server exposing one tool.
 
-![Desktop MCP Management List](../../../../../assets/images/en/introduction/mcp/gui_mcp_list.png)
+![Installed MCP servers with per-server controls](../../../../../assets/images/en/introduction/mcp/gui_mcp_list.png)
 
 Here you can:
 
@@ -52,7 +54,7 @@ Here you can:
 Local MCP Server, running via stdio, supports independent environment variable management. Certain MCPs (e.g., those requiring an API Key or specific paths) must be configured with environment variables to function properly. In the desktop MCP editing interface, you can configure `env` settings individually for each Server, with these variables affecting only the Server's subprocesses and not polluting the system's global environment.
 :::
 
-## Manage MCP Server in the Cli
+## Manage MCP servers in the CLI
 
 ### Manage naturally with natural language
 
@@ -94,4 +96,4 @@ Layered loading is entirely implemented on the MCP Client side (OpenDesk's `McpM
 - **Access to deferred tools**. The model uses `mcpSearchTools` for keyword searches and short summaries, `mcpGetTool` for a tool’s full definition, and `mcpCallTool` to invoke it.
 - **No Change in Discovery Layer**: `McpMgrWorker` is still responsible for discovering and refreshing the tool list. Layering only applies to the "Tool Injection Layer".
 
-![Overall Flow of MCP Tiered Loading](../../../../../assets/images/en/introduction/mcp/tiered_arch.svg)
+![Overall Flow of MCP Tiered Loading](../../../../../assets/images/en/introduction/mcp/tiered_arch.png)

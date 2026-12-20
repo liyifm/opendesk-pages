@@ -3,20 +3,23 @@ navGroup: Getting to know OpenDesk
 sidebar:
   order: 10
 title: Connect Feishu or Weixin
-description: ""
+description: Connect Weixin or Feishu to OpenDesk and approve the first pairing request.
 ---
 
 import EnglishWalkthrough from '../../../../../components/EnglishWalkthrough.astro';
 
-# 1. OpenDesk scan QR code to connect with Weixin in one step
+import originalFeishuStatus from '../../../../../assets/images/channels/feishu/ready.jpg?url';
+import FeishuWalkthrough from '../../../../../components/FeishuWalkthrough.astro';
 
-This article explains how to scan and connect to Weixin in OpenDesk. This is achieved by integrating the official Weixin ClawBot plugin provided by Weixin, along with the [OpenClaw Plugin @tencent-weixin/openclaw-weixin](https://www.npmjs.com/package/@tencent-weixin/openclaw-weixin). In OpenDesk, we implement a compatible shim layer aligned with the OpenClaw Plugin SDK, enabling quick reuse of some parts of the OpenClaw plugin ecosystem.
+# 1. Connect OpenDesk to Weixin by scanning a QR code
 
-## Upgrade OpenDesk to the Latest Version
+OpenDesk connects to Weixin through the official Weixin ClawBot integration and the [@tencent-weixin/openclaw-weixin plugin](https://www.npmjs.com/package/@tencent-weixin/openclaw-weixin). Its compatibility layer supports a subset of the OpenClaw Plugin SDK.
 
-First upgrade OpenDesk to the latest version. In the terminal, input `opendesk` to enter OpenDesk, then input `/upgrade` to open the upgrade window and select the latest nightly build.
+## Update OpenDesk
 
-![OpenDesk CLI showing the available update and the Upgrade option](../../../../../assets/images/en/common/upgrade_nightly.jpg)
+Run `opendesk` in your terminal, then enter `/upgrade` to check for updates. Install an update if one is available.
+
+![OpenDesk CLI showing the installed version after checking for updates](../../../../../assets/images/en/common/upgrade_nightly.jpg)
 
 ## Install the Weixin plugin in OpenDesk and scan the QR code to log in with Weixin
 
@@ -24,52 +27,54 @@ First upgrade OpenDesk to the latest version. In the terminal, input `opendesk` 
 2. OpenDesk uses its built-in skills to install the Weixin plugin and display the sign-in QR code supplied by Weixin.
 3. On your phone, open Weixin and scan the code. When the ClawBot chat opens, send a message to OpenDesk.
 
-<EnglishWalkthrough name="connect-weixin" title="Request a Weixin login code">The recording shows the OpenDesk side of pairing. Scan the code from your own session in Weixin.</EnglishWalkthrough>
+<EnglishWalkthrough name="connect-weixin" title="Request a Weixin sign-in code">
+  The CLI recording ends at the scan prompt. The video hides the QR code and sign-in link and explains how to finish pairing on your phone.
+</EnglishWalkthrough>
 
-# 2. OpenDesk scan QR code to connect to Feishu with one click
+# 2. Connect OpenDesk to Feishu by scanning a QR code
 
 Scan the QR code displayed by OpenDesk with the Feishu mobile app to create a bot and connect it to OpenDesk. This way, you can assign tasks to OpenDesk directly in Feishu.
 
-## First, upgrade OpenDesk to the latest version.
+## Update OpenDesk
 
-First upgrade OpenDesk to the latest version. In the terminal, input `opendesk` to enter OpenDesk, then input `/upgrade` to open the upgrade window and select the latest nightly build.
+Run `opendesk` in your terminal, then enter `/upgrade` to check for updates. Install an update if one is available.
 
-![OpenDesk CLI showing the available update and the Upgrade option](../../../../../assets/images/en/common/upgrade_nightly.jpg)
+![OpenDesk CLI showing the installed version after checking for updates](../../../../../assets/images/en/common/upgrade_nightly.jpg)
 
-## Create a Feishu Bot with One Click and Connect to OpenDesk
+## Create and connect a Feishu bot
 
 1. In OpenDesk, type **Connect me to Feishu**.
-2. OpenDesk uses its built-in skills to install the Feishu plugin and display the authorization QR code supplied by Feishu.
+2. OpenDesk uses its built-in skills to request and display the authorization QR code supplied by Feishu.
 3. Open Feishu on your phone and scan the code. On the bot creation screen, enter a name and tap **Create**.
 
-[Watch the original Feishu walkthrough (Chinese interface)](https://customer-7wpzwu0ylfwcn3bl.cloudflarestream.com/471941b3a624686f15868071be11cdb7/iframe)
+<FeishuWalkthrough />
 
 <figure class="narrow-figure">
   ![Feishu bot creation form with OpenDesk Assistant in the Name field](../../../../../assets/images/en/channels/feishu/create-bot.png)
   <figcaption>English illustration of the Feishu bot creation screen.</figcaption>
 </figure>
 
-After scanning completes, OpenDesk will automatically finish the subsequent configuration. Once configured, exit OpenDesk and restart it. At this point, the Feishu plugin will automatically initiate the connection. It should take about 2-3 seconds for the connection to complete. You will see a notification pop up in the top-left corner indicating the connection has been established, and the Feishu icon will appear in the status bar at the bottom.
+After you scan the code, OpenDesk finishes setup automatically. Restart OpenDesk. The Feishu plugin usually connects within two to three seconds. Look for a notification in the upper left and the Feishu icon in the status bar.
 
-![Feishu Connection Successful](../../../../../assets/images/en/channels/feishu/ready-illustration.png)
+![Diagram showing where to check the Feishu ready notification and status indicator](../../../../../assets/images/en/channels/feishu/connection-status.svg)
 
-*Illustration of the Feishu connection indicator in OpenDesk.*
+*Connection status diagram. <a href={originalFeishuStatus}>View the original Chinese screenshot</a>.*
 
-## 3. Connect an Existing Feishu Bot to OpenDesk
+## 3. Connect an existing Feishu bot
 
-If you have already created a robot, you can open the [Developer Console - Feishu Open Platform](https://open.feishu.cn/app) to find the list of created robots. Open the Feishu robot you want to configure and copy the App ID and App Secret.
+Open the [Feishu developer console](https://open.feishu.cn/app), select your existing bot, and copy its App ID and App Secret.
 
-![Open an Existing Robot](../../../../../assets/images/en/channels/feishu/existing-bot-illustration.png)
+![Open an Existing Bot](../../../../../assets/images/en/channels/feishu/existing-bot-illustration.png)
 
 *Illustration of the credentials to look for in the Feishu developer console.*
 
-Next, directly tell OpenDesk to connect to this robot.
+Ask OpenDesk to connect to the bot.
 
-![Configure an Existing Robot](../../../../../assets/images/en/channels/feishu/config-existing-bot-illustration.png)
+![Configure an Existing Bot](../../../../../assets/images/en/channels/feishu/config-existing-bot.png)
 
 *Example conversation for connecting an existing Feishu bot.*
 
-## 4. Approve pairing request
+## 4. Approve the pairing request
 
 For security reasons, all devices are required to complete pairing with OpenDesk the first time they send a message.
 

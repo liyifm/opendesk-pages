@@ -1,7 +1,25 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:06.000
-Name the file you need. Here we ask OpenDesk to find the quarterly review in its workspace.
+00:00:00.080 --> 00:00:04.900
+This local test chat on the right is
+connected to OpenDesk on the left.
 
-00:00:06.000 --> 00:00:14.000
-The notes folder contains quarterly-review.md. With a paired messaging account, ask OpenDesk to send this file to your chat.
+00:00:05.080 --> 00:00:09.900
+Ask OpenDesk to find the AgentOS PDF
+in Downloads and send it back.
+
+00:00:10.080 --> 00:00:13.900
+The notification shows the incoming
+request from the test chat.
+
+00:00:14.080 --> 00:00:19.900
+OpenDesk locates the PDF in the workspace
+and sends it back through the same channel.
+
+00:00:20.080 --> 00:00:23.900
+The attachment appears in the chat
+with its file name and size.
+
+00:00:24.080 --> 00:00:28.900
+Download the attachment. This copy
+matches the original file.

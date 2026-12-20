@@ -3,14 +3,14 @@ navGroup: Tracing and debugging
 sidebar:
   order: 42
 title: Trace requests with OpenTelemetry
-description: "Configure OpenTelemetry link tracing in both OpenDesk GUI and CLI interfaces, and report data to Jaeger."
+description: Configure distributed tracing in OpenDesk Desktop and the CLI and export traces to Jaeger.
 ---
 
-OpenDesk supports [OpenTelemetry](https://opentelemetry.io/) link tracing capabilities. This feature allows for monitoring key processes such as LLM requests, tool calls, and Hook callbacks. This article explains the basic concepts of OpenTelemetry, how to install Jaeger locally, and how to enable and configure telemetry in both GUI and CLI interfaces of OpenDesk.
+OpenDesk uses [OpenTelemetry](https://opentelemetry.io/) to trace LLM requests, tool calls, and hook invocations. This guide shows how to run Jaeger locally and configure tracing in Desktop and the CLI.
 
 ## What is OpenTelemetry?
 
-OpenTelemetry is an open-source observability framework under the CNCF. It provides APIs, SDKs, and tools that are independent of specific vendors, enabling the generation, collection, and export of telemetry data (Traces, Metrics, Logs). Its core value lies in its ability to provide flexibility and versatility in monitoring and logging processes.
+OpenTelemetry is an open-source observability framework hosted by the CNCF. Its vendor-neutral APIs, SDKs, and tools let you collect and export traces, metrics, and logs.
 
 - **Unified Standards**: Does not rely on any specific backend. A single API can be used to interact with various backends such as Jaeger, Zipkin, Prometheus, and Grafana.
 - **Tracing**: It records the entire call chain of a request across various services/modules. Each stage in this chain is referred to as a “Span”.
@@ -84,7 +84,7 @@ In the OpenDesk desktop interface, you can configure endpoints by selecting **Se
 
 > When you save changes, OpenDesk flushes pending spans and reinitializes the telemetry provider with the new settings. The changes take effect without restarting OpenDesk.
 
-### Configuring in OpenDesk Cli
+### Configuring in OpenDesk CLI
 
 In the OpenDesk CLI, enter `/config` to open settings.
 
@@ -162,7 +162,7 @@ startup.cli
 └── startup.cli.tui_start
 ```
 
-#### Dialogue Turns (Task Turns)
+#### Conversation turns (task turns)
 
 The complete span level for a single agent conversation round is as follows:
 

@@ -189,7 +189,7 @@ opendesk --headless -c "Review this project for security vulnerabilities" \
 
 1. **Must have `-c`**: `--headless` cannot be used alone and must be paired with `-c` to provide commands
 2. **Automatic Permission Denial**: No interaction capability means all `ask` permission requests will be denied. If the Agent needs to perform operations that require permission confirmation, use `--allow-everything`.
-3. **No Loop Interaction**: Does not support interactive dialogues with users during task execution. All interactions must be predefined in the `-c` command.
+3. **Non-interactive execution**. Provide all instructions up front with `-c`. OpenDesk cannot ask follow-up questions while the task runs.
 4. **Single Execution**: The process automatically exits after the task is completed (exit code 0).
 5. **Worker Termination**: Before exiting, it will first terminate the global Worker and wait for all pending states to be flushed to disk.
 6. **Internal Messages Not Output**: Internal-generated user messages such as hook reject will not be printed to stdout.

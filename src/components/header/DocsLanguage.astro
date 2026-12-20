@@ -28,11 +28,39 @@ if (route && counterpart) {
   }
 }
 const otherPath = en && doc === '/404/' ? '/404.html' : localPath(path, target);
+const languages = [
+  { code: 'zh-CN', label: '简体中文' },
+  { code: 'en', label: 'English' },
+];
 ---
-<a href={otherPath} data-docs-language={target}
-   data-anchors={counterpart ? JSON.stringify(anchors) : undefined} hreflang={target} lang={target} data-astro-reload>
-  {en ? '简体中文' : 'English'}
-</a>
+<details class="language-picker">
+  <summary aria-label={en ? 'Language, English' : '切换语言，简体中文'}>
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+      <circle cx="12" cy="12" r="9.5" />
+      <ellipse cx="12" cy="12" rx="4.2" ry="9.5" />
+      <path d="M3 9h18M3 15h18" />
+    </svg>
+    {en ? 'EN' : '中文'}
+    <svg class="chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m4 6 4 4 4-4" />
+    </svg>
+  </summary>
+  <div class="options">
+    {languages.map(({ code, label }) => code === target ? (
+      <a href={otherPath} data-docs-language={code} lang={code} hreflang={code}
+         data-anchors={counterpart ? JSON.stringify(anchors) : undefined} data-astro-reload>
+        {label}
+      </a>
+    ) : (
+      <button type="button" data-docs-language={code} lang={code} aria-current="true">
+        {label}
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="m2.75 8.25 3.5 3.5 7-7.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+    ))}
+  </div>
+</details>
 
 <script>
   import { localPath, preferredLocale } from '../../lib/docs-locale.mjs';
@@ -55,10 +83,32 @@ const otherPath = en && doc === '/404/' ? '/404.html' : localPath(path, target);
       } else link.hash = '';
     }
   }
+  function closePicker(picker: HTMLDetailsElement, restoreFocus = false) {
+    picker.open = false;
+    if (restoreFocus) picker.querySelector('summary')?.focus();
+  }
+
+  function closeOutside(event: Event) {
+    for (const picker of document.querySelectorAll<HTMLDetailsElement>('details.language-picker[open]')) {
+      if (!picker.contains(event.target as Node)) closePicker(picker);
+    }
+  }
+  document.addEventListener('focusin', closeOutside);
   document.addEventListener('click', (event) => {
-    const link = event.target instanceof Element && event.target.closest('a[data-docs-language]');
-    if (link) {
-      try { localStorage.setItem(key, link.getAttribute('data-docs-language')!); } catch {}
+    closeOutside(event);
+    const option = event.target instanceof Element && event.target.closest<HTMLElement>('[data-docs-language]');
+    if (!option) return;
+    try { localStorage.setItem(key, option.dataset.docsLanguage!); } catch {}
+    const picker = option.closest('details');
+    if (picker) closePicker(picker, option instanceof HTMLButtonElement);
+    if (option instanceof HTMLButtonElement) syncLinks();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const picker = document.querySelector<HTMLDetailsElement>('details.language-picker[open]');
+    if (picker) {
+      event.stopPropagation();
+      closePicker(picker, true);
     }
   });
   document.addEventListener('astro:page-load', syncLinks);
@@ -68,5 +118,87 @@ const otherPath = en && doc === '/404/' ? '/404.html' : localPath(path, target);
 </script>
 
 <style>
-  a { white-space: nowrap; color: inherit; font-size: 0.875rem; }
+  .language-picker {
+    width: 84px;
+    color: var(--header-ink);
+    font-size: 14px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  summary, .options > * {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: var(--tool-size);
+    padding: 0 10px;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    font: inherit;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  summary {
+    gap: 5px;
+    padding: 0 6px;
+    color: var(--header-muted);
+    font-weight: 400;
+    list-style: none;
+    border-radius: 999px;
+    justify-content: center;
+  }
+
+  summary:hover, [open] summary { color: var(--header-ink); }
+  summary::-webkit-details-marker { display: none; }
+  .chevron { color: var(--header-muted); }
+  [open] .chevron { transform: rotate(180deg); }
+
+  .options {
+    position: absolute;
+    z-index: 2;
+    top: calc(100% + 7px);
+    right: 0;
+    width: 156px;
+    box-sizing: border-box;
+    padding: 5px;
+    background: var(--header-surface);
+    border: 1px solid var(--header-line);
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 9%);
+  }
+
+  .options > * {
+    width: 100%;
+    box-sizing: border-box;
+    justify-content: space-between;
+    min-height: 38px;
+    padding: 0 11px;
+    text-align: start;
+    border-radius: 7px;
+  }
+
+  .options button {
+    color: #10694e;
+    font-weight: 600;
+  }
+
+  :global(:root[data-theme="dark"]) .options button { color: #85d9b7; }
+
+  summary:hover, [open] summary, .options a:hover, .options a:focus-visible {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
+
+  @media (max-width: 1000px) {
+    .language-picker { width: 98px; }
+    summary { gap: 7px; }
+    .options > * { min-height: 44px; }
+    .options {
+      position: static;
+      margin-top: 10px;
+      box-shadow: none;
+    }
+  }
 </style>
