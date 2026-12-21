@@ -163,7 +163,7 @@ const navItems = en ? [
             currentPath &&
               targetPath &&
               ((targetPath === '/' || targetPath === '/en')
-                ? currentPath === '/'
+                ? currentPath === targetPath
                 : currentPath === targetPath || currentPath.startsWith(`${targetPath}/`)),
           );
           return { link, item, isMatch, targetPath };
