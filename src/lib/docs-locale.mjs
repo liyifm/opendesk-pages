@@ -19,5 +19,5 @@ export function preferredLocale(saved, languages) {
     if (base === 'en') return 'en';
     if (base === 'zh') return 'zh-CN';
   }
-  return 'zh-CN';
+  return 'en';
 }
