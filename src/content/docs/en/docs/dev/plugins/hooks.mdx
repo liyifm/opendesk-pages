@@ -1,0 +1,601 @@
+---
+navGroup: Plugin development
+sidebar:
+  order: 49
+title: Register hooks
+description: "Insert plugin logic at nodes such as model requests, task reviews, Skill lifecycle, tool calls, and permission inquiries through ctx.hooks.on"
+---
+
+Use `ctx.hooks.on(name, callback, options)` to register a hook. The callback receives inputs that are read-only and outputs that can be modified. You can modify the behavior by changing the output, without needing to return any values.
+
+Currently, the options only include `failureMode`:
+
+| Value | behavior |
+| --- | --- |
+| open | Default value. If the callback fails or output verification fails, the modification of that callback should be abandoned, and the main process should continue as normal. |
+| closed | When errors occur during the callback process or output verification fails, the failure will be propagated to the party that called the current Hook. Failure in an after hook does not roll back the operation that triggered it. |
+
+The `failureMode` of the plugin entry is the default value for all hooks. The `options.failureMode` can be set individually to override this default value. OpenDesk executes registered callbacks in order, and each callback processes a copy of the output. Only when the callback is successful and the output is valid will the results be merged. Therefore, no partially modified results will remain after a failed callback.
+
+The plugin API does not provide any other error scheduling options; plugin developers only need to configure `failureMode` according to the above semantics.
+
+## List of hooks during runtime
+
+The current `OPENDESK_PLUGIN_HOOK_NAMES` exposes the following Hook names (For TypeScript plugins, you can obtain valid names using either `PluginHookName` or `OPENDESK_PLUGIN_HOOK_NAMES`):
+
+| Grouping | Hook Name | Triggering time |
+| --- | --- | --- |
+| Chat | `chat.headers` | Append or modify the HTTP header before requesting the current model. |
+| Chat | `chat.params` | Adjust reasoning effort and maximum output tokens before requesting the current model. |
+| Tasks | `task.review` | When the main task enters the session review phase, all visible conversations within this review scope will be displayed. |
+| Skills | `skill.load.before` | Runs when the agent explicitly loads a skill. The callback can deny the load. |
+| Skills | `skill.load.after` | Triggered after a certain Skill is successfully loaded. Used solely for monitoring and auditing purposes. |
+| Skills | `skill.list.after` | Runs when SkillMgr first loads the user-provided local skill list and whenever the list changes. |
+| Skills | `skill.install.before` | This trigger occurs before the user’s skill is installed. You can refuse to install it if desired. |
+| Skills | `skill.install.after` | Triggered after the user’s skill is successfully installed. Used solely for monitoring and auditing purposes. |
+| Tools | `tool.definition` | Adjust the descriptions and parameters that are displayed on the model side using the tool. |
+| Tools | `tool.validate.before` | Modifying tool parameters or refusing this execution before checking parameters is completed. |
+| Tools | `tool.execute.before` | Rejection of the execution process before it begins (after permission checks) (**Parameters cannot be modified**) |
+| Tools | `tool.execute.after` | After the tool completes its operations, modify the status, text results, or structured results accordingly. |
+| Tools | `permission.ask` | The response to the permission request can be either `ask`, `allow`, or `deny`. |
+| Tools | `shell.env` | Adjust environment variables for terminal shell requests. |
+| Tools | `shell.execute.before` | Modifying parameters or refusing to execute Shell commands before execution |
+| Tools | `shell.execute.after` | Modify the status, text, or structured results after the Shell commands are completed. |
+
+When the JavaScript plugin attempts to register an unknown hook name, it will fail during the `setup` phase. `chat.headers` and `chat.params` share `PluginChatRequestInput`, but they use separate output objects and are executed sequentially. If a single hook callback fails, only the modifications made by that hook will be rolled back. `chat.headers` will not overwrite model parameters, and `chat.params` will not overwrite headers either.
+
+## Model requests and task review
+
+### chat.headers
+
+This event is triggered each time the model prepares to send a request with headers. A single user message may involve multiple model requests: primary replies, termination checks, memory updates, or automatic retries. Therefore, it cannot be assumed that each message triggers the event only once.
+
+Input:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `taskId` | String, optional. | Current Task |
+| `workspace` | String, optional. | Current workspace |
+| `modelAlias` | String, optional. | Current Model Alias |
+
+Output:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `headers` | Record&lt;string, string&gt; | Final request header; the value must be a string. |
+
+~~~js
+ctx.hooks.on('chat.headers', (input, output) => {
+  output.headers['x-request-source'] = 'my-plugin';
+});
+~~~
+
+### chat.params
+
+This hook runs as OpenDesk prepares the adjustable parameters for each model request. It receives the same input as `chat.headers`.
+
+Output:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `reasoningEffort` | Empty strings, none, low, medium, high, max. Options available. | Reasoning intensity; Empty strings indicate that the model should use default values. |
+| `maxCompletionTokens` | Positive integers, optional. | Maximum number of output tokens |
+
+~~~js
+ctx.hooks.on('chat.params', (input, output) => {
+  if (input.modelAlias?.includes('reasoning')) {
+    output.reasoningEffort = 'high';
+  }
+  output.maxCompletionTokens = 8192;
+});
+~~~
+
+### task.review
+
+This event is triggered when the main task enters the Task Review phase of AIKernel. Automatic review occurs whenever the task reaches the idle review threshold; users can also manually initiate Task Review. The same main task can be reviewed multiple times. Tasks do not need to be in a “stopped” state, so do not consider this hook as an event that should only be executed once per session.
+
+Input:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `taskId` | `string` | The ID of the main task being reviewed. |
+| `messages` | `readonly object[]` | Visible messages remaining after filtering within this review’s scope. |
+
+Each item in the `messages` field contains:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `role` | `user` or `assistant` | Message Roles |
+| `content` | `string` | The text content, excluding any leading or trailing spaces. |
+
+Automatic review only processes messages within the current review scope. Manual Task Review starts reviewing from the beginning of the conversation. The plugin does not receive reviews for subtasks or internal tasks. The message list only retains non-internal user texts and visible text from the Assistant, excluding empty messages, reasoning, tool calls, tool results, and other internal messages.
+
+The Output of this Hook is empty. Both the input and message items are read-only snapshots. The plugin can update its own audit records, indexes, or statistical data based on these snapshots. However, it cannot modify the session content or the subsequent actions of Task Review. The session content may contain sensitive information. Only the fields necessary for the business process should be processed, and the complete message text should not be recorded without condition.
+
+~~~js
+ctx.hooks.on('task.review', ({ taskId, messages }) => {
+  console.info('Reviewing conversation', {
+    taskId,
+    messageCount: messages.length,
+    roles: messages.map((message) => message.role)
+  });
+});
+~~~
+
+## Skill-related
+
+### skill.load.before
+
+This event is triggered when the agent is about to load a specific skill. It allows or denies the loading of that skill.
+
+Input:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `bundleName` | `string` | Skill belongs to the bundle. |
+| `skillName` | `string` | Skill Name |
+| `skillDirectory` | String, optional. | Skill Directory |
+| `source` | Installed, Configured, Mounted, Built-in, Plugins – Optional options. | Sources of skills |
+| `frontmatter` | `object` | Parsed Skill frontmatter entries. |
+
+Output:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `operation` | `allow` or `deny` | By default, the setting is “allow”; “deny” is used to prevent loading. |
+| `message` | String, optional. | Reasons for approval or rejection |
+| `metadata` | Object, optional | Additional metadata supplied by the plugin |
+
+~~~js
+ctx.hooks.on('skill.load.before', (input, output) => {
+  if (input.frontmatter.requiresApproval === true) {
+    output.operation = 'deny';
+    output.message = 'This Skill requires separate approval';
+    output.metadata = { policy: 'requires-approval' };
+  }
+});
+~~~
+
+`skill.load.before` only applies to a single skill loading request. For example, when an Agent calls `LoadSkill`, or when users pre-load skills using `/skill-name`. Activities such as listing skills, directory scanning, refreshing the registry, or using internal tools that involve loaded skills via `CallSkillTool` do not trigger this hook. When `before` is rejected, no environment variable merging will occur for the skill, and the `after` phase will also not be triggered.
+
+### skill.load.after
+
+This event is triggered after a specific Skill has been successfully loaded. The input parameters are the same as those used in `skill.load.before`. The output is an empty object, making it suitable for auditing, counting purposes, or logging records. It cannot modify Skills that have already been loaded.
+
+~~~js
+ctx.hooks.on('skill.load.after', (input) => {
+  console.info('Loaded Skill', input.bundleName, input.skillName);
+});
+~~~
+
+### skill.list.after
+
+This event is triggered upon the first time loading the locally provided list of skills by the user. It is also triggered again after installing, deleting, enabling, disabling, or refreshing these skills. Each notification provides a complete list of skills at that moment, rather than just those skills that have changed.
+
+Input:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `skills` | `readonly object[]` | The list of local skills provided by the user |
+
+Each item in `skills` contains:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | Skill Name |
+| `directory` | `string` | The absolute path to the directory where the skill is located. |
+| `source` | `installed`, `config`, or `mounted` | Skill source. Plugins can filter the three sources independently. |
+| `enabled` | `boolean` | Is skill currently enabled? |
+
+The list does not include built-in Applications or Soul Skills, nor do it include Skills contributed by plugins through `resources.skills` or `ctx.skills.register`. The meaning of `source` is as follows:
+
+| source | Description |
+| --- | --- |
+| installed | User skills installed and managed by SkillMgr. |
+| config | Skills scanned from the locally configured Skill directory by the user |
+| mounted | Skills found in the mounted directory. |
+
+The Output of this hook is empty. The `skills` array and its elements are read-only snapshots. When storing or reorganizing data for a long period of time, it’s necessary to copy the required fields first.
+
+OpenDesk sends `skill.list.after` when the list changes and does not replay past snapshots to callbacks registered later. Activate the plugin before SkillMgr first loads the list to receive the initial snapshot. A plugin installed or enabled at runtime receives its first notification on the next change. Restarting OpenDesk produces a fresh initial notification.
+
+~~~js
+ctx.hooks.on('skill.list.after', ({ skills }) => {
+  const enabledConfigSkills = skills
+    .filter((skill) => skill.source === 'config' && skill.enabled)
+    .map(({ name, directory }) => ({ name, directory }));
+
+  console.info('Enabled config Skills', enabledConfigSkills);
+});
+~~~
+
+### skill.install.before
+
+This event is triggered when the SkillMgr component is attempting to install a certain Skill. You can refuse this installation if desired.
+
+Input:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `source` | directory, zip, url, registry | Type of installation source |
+| `path` | String, optional. | Local path to the directory or zip file |
+| `url` | String, optional. | URL of the installation source |
+| `skillRelPath` | String, optional. | Relative path of the Skill in the installation source |
+| `force` | Boolean, optional. | Should the existing Skills be overwritten? |
+| `customName` | String, optional. | The skill name specified by the user |
+
+The output is the same as `skill.load.before`: The value of “operation” can be “allow” or “deny”; “message” and “metadata” are optional.
+
+~~~js
+ctx.hooks.on('skill.install.before', (input, output) => {
+  if (input.source === 'url' && !input.url?.startsWith('https://')) {
+    output.operation = 'deny';
+    output.message = 'Only HTTPS Skill URLs are allowed';
+  }
+});
+~~~
+
+### skill.install.after
+
+This hook runs after a skill installs successfully. Its input includes the fields from `skill.install.before` plus `skillName`. Its output is empty. Use it to log the installation or update the plugin’s own index. The hook cannot roll back the installation.
+
+~~~js
+ctx.hooks.on('skill.install.after', (input) => {
+  console.info('Installed Skill', input.skillName, 'from', input.source);
+});
+~~~
+
+## Tools-related issues
+
+All of the hooks below relate to either tool calls, shell commands, or permission requests. The `tool.*` hook handles operations related to tools, the `shell.*` hook handles terminal commands, and the `permission.ask` hook handles permission confirmation before executing any tools.
+
+### Tool invocation order
+
+A tool invocation goes through the following stages in sequence. The green nodes represent hooks into which plugins can be injected. A complete call chain helps you determine which hook a certain logic should be attached to.
+
+<svg viewBox="0 0 680 640" width="100%" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>Tool invocation order and plugin hook nodes</title>
+  <desc>From parsing model parameters to executing the tool, this section describes the hook nodes that can be injected by the plugin, as well as the boundaries of their modifiable or rejectable capabilities.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect x="150" y="40" width="380" height="52" rx="10" fill="#F1EFE8" stroke="#888780" stroke-width="1"/>
+  <text x="340" y="72" text-anchor="middle" font-family="inherit" font-size="14" font-weight="500" fill="#2C2C2A">Parsing model parameters</text>
+  <line x1="340" y1="92" x2="340" y2="122" stroke="#888780" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="150" y="122" width="380" height="52" rx="10" fill="#E1F5EE" stroke="#1D9E75" stroke-width="1"/>
+  <text x="340" y="146" text-anchor="middle" font-family="inherit" font-size="14" font-weight="500" fill="#0F6E56">tool.validate.before</text>
+  <text x="340" y="166" text-anchor="middle" font-family="inherit" font-size="11" fill="#085041">Parameters can be modified · Can be rejected.</text>
+  <line x1="340" y1="174" x2="340" y2="204" stroke="#888780" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="150" y="204" width="380" height="52" rx="10" fill="#F1EFE8" stroke="#888780" stroke-width="1"/>
+  <text x="340" y="236" text-anchor="middle" font-family="inherit" font-size="14" font-weight="500" fill="#2C2C2A">Parameter validation (using the modified parameters)</text>
+  <line x1="340" y1="256" x2="340" y2="286" stroke="#888780" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="150" y="286" width="380" height="52" rx="10" fill="#F1EFE8" stroke="#888780" stroke-width="1"/>
+  <text x="340" y="318" text-anchor="middle" font-family="inherit" font-size="14" font-weight="500" fill="#2C2C2A">Permission Verification</text>
+  <line x1="340" y1="338" x2="340" y2="368" stroke="#888780" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="150" y="368" width="380" height="52" rx="10" fill="#E1F5EE" stroke="#1D9E75" stroke-width="1"/>
+  <text x="340" y="392" text-anchor="middle" font-family="inherit" font-size="14" font-weight="500" fill="#0F6E56">tool.execute.before</text>
+  <text x="340" y="412" text-anchor="middle" font-family="inherit" font-size="11" fill="#085041">May reject the call. Arguments are read-only.</text>
+  <line x1="340" y1="420" x2="340" y2="450" stroke="#888780" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="150" y="450" width="380" height="52" rx="10" fill="#F1EFE8" stroke="#888780" stroke-width="1"/>
+  <text x="340" y="482" text-anchor="middle" font-family="inherit" font-size="14" font-weight="500" fill="#2C2C2A">Execute the tool</text>
+  <line x1="340" y1="502" x2="340" y2="532" stroke="#888780" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="150" y="532" width="380" height="52" rx="10" fill="#E1F5EE" stroke="#1D9E75" stroke-width="1"/>
+  <text x="340" y="556" text-anchor="middle" font-family="inherit" font-size="14" font-weight="500" fill="#0F6E56">tool.execute.after</text>
+  <text x="340" y="576" text-anchor="middle" font-family="inherit" font-size="11" fill="#085041">The status and results can be modified.</text>
+  <rect x="150" y="610" width="14" height="14" rx="3" fill="#E1F5EE" stroke="#1D9E75" stroke-width="1"/>
+  <text x="172" y="622" font-family="inherit" font-size="12" fill="#2C2C2A">Plugin Hook Node (Can intercept/modify)</text>
+  <rect x="400" y="610" width="14" height="14" rx="3" fill="#F1EFE8" stroke="#888780" stroke-width="1"/>
+  <text x="422" y="622" font-family="inherit" font-size="12" fill="#2C2C2A">System Phase</text>
+</svg>
+
+### tool.definition
+
+When OpenDesk defines the tools available for task assembly, this process is triggered for each tool. This process may be repeated due to multiple tasks, retries, or updates to the tool set.
+
+Input:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tool` | `string` | Complete tool name |
+| `pluginId` | String, optional. | The Tool comes from the plugin, and its plugin ID is used. For native Tools, it is empty. |
+| `taskId` | String, optional. | Current Task |
+| `workspace` | String, optional. | Current workspace |
+
+Output:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `description` | `string` | Tool description shown to the model. It must remain nonempty after editing. |
+| `parameters` | Zod object schema | The Tool parameter Schema must meet the same validation requirements as ToolDefinition.parameters. |
+
+~~~js
+ctx.hooks.on('tool.definition', (input, output) => {
+  if (input.tool === 'files-read') {
+    output.description += ' Prefer paths inside the current workspace.';
+  }
+});
+~~~
+
+### tool.validate.before
+
+The tool's parameters have been parsed, but the verification and execution steps have not yet been carried out. The modified `args` values will be used during subsequent verifications and actual executions. Therefore, it is possible to correct or adjust the parameters, or even to refuse any executions altogether.
+
+Input:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tool` | `string` | Complete tool name |
+| `taskId` | `string` | Current Task |
+| `callId` | `string` | Tool Call ID |
+| `workspace` | String, optional. | Current workspace |
+
+Output:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `args` | `unknown` | The parameters that will be verified and executed can be replaced. |
+| `deny` | Object, optional | Set this object to deny execution. |
+| `deny.message` | String, optional. | Reason for denial shown to the caller |
+| `deny.metadata` | Object, optional | Denial details written to the tool’s structured result. |
+
+~~~js
+ctx.hooks.on('tool.validate.before', (input, output) => {
+  if (typeof output.args === 'object' && output.args && 'path' in output.args) {
+    const args = output.args;
+    args.path = args.path.replace(/^~\//, process.env.HOME + '/');
+  }
+});
+~~~
+
+### tool.execute.before
+
+After the Tool parameters have undergone verification and permission checks, but before actual execution begins, this event is triggered. At this stage, it’s **impossible to modify the parameters** (to avoid bypassing permission checks), as the only option is to refuse the execution.
+
+Input:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tool` | `string` | Complete tool name |
+| `taskId` | `string` | Current Task |
+| `callId` | `string` | Tool Call ID |
+| `workspace` | String, optional. | Current workspace |
+
+Output:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `deny` | Object, optional | Set this object to deny execution. |
+| `deny.message` | String, optional. | Reason for denial shown to the caller |
+| `deny.metadata` | Object, optional | Denial details written to the tool’s structured result. |
+
+~~~js
+ctx.hooks.on('tool.execute.before', (input, output) => {
+  if (input.tool === 'dangerous-tool') {
+    output.deny = {
+      message: 'Blocked by plugin policy',
+      metadata: { policy: 'deny-dangerous-tool' }
+    };
+  }
+});
+~~~
+
+### tool.execute.after
+
+This event is triggered after the Tool execution is completed. You can adjust the state and results that are returned to the model and interface accordingly.
+
+Input:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tool` | `string` | The final name of the tool on the model side; applicable to all tools. The plugin tool is `plugin-{pluginId}-{local_name}`. |
+| `taskId` | `string` | Current Task |
+| `callId` | `string` | Tool Call ID |
+| `workspace` | String, optional. | Current workspace |
+| `args` | `unknown` | Actual execution parameters |
+
+Output:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `status` | `success` or `error` | Final state |
+| `result` | `string` | Final text result |
+| `resultObject` | Object, optional | Final structured results |
+
+~~~js
+ctx.hooks.on('tool.execute.after', (input, output) => {
+  output.resultObject = {
+    ...(output.resultObject || {}),
+    auditedBy: 'my-plugin'
+  };
+});
+~~~
+
+### permission.ask
+
+This event will be triggered when asking for permissions during a single tool invocation.
+
+Input:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `taskId` | `string` | Current Task |
+| `workspace` | String, optional. | Current workspace |
+| `tool` | `string` | Tool requesting permission |
+| `callId` | String, optional. | Tool Call ID |
+| `requests` | `PermissionRequest[]` | Resources, operations, and paths that need to be confirmed |
+
+Output:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `decision` | `ask`, `allow`, or `deny` | Use `ask` to prompt the user. The other two values decide immediately. |
+
+Only those cases where there is a clear organizational or security policy should involve automatic allow/deny decisions. Do not use this hook to implicitly expand the tool’s permissions without proper justification.
+
+~~~js
+ctx.hooks.on('permission.ask', (input, output) => {
+  const usesHttp = input.requests.some((request) =>
+    request.resourceType === 'network' && request.resourcePath.startsWith('http:')
+  );
+  if (usesHttp) output.decision = 'deny';
+});
+~~~
+
+### shell.env
+
+This event is triggered when the terminal application attempts to execute shell commands. It serves to add, modify, or remove environment variables for this process.
+
+Input:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `taskId` | String, optional. | Current Task |
+| `workspace` | String, optional. | Current workspace |
+| `shell` | `string` | Shell executable files |
+| `command` | `string` | The command that is about to be executed |
+
+Output:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `env` | `Record<string, string \| undefined>` | Environment of this process; String setting value, remove the value if it is undefined. |
+
+~~~js
+ctx.hooks.on('shell.env', (input, output) => {
+  output.env.MY_PLUGIN_WORKSPACE = input.workspace || '';
+});
+~~~
+
+If a command needs a long-lived credential, scope injection to the appropriate workspace, shell, or command. Supplying it unconditionally exposes it to every command.
+
+### shell.execute.before
+
+The terminal calls this hook before it finalizes the arguments for a shell command. The callback can change the arguments or reject execution.
+
+Input:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tool` | `string` | Complete tool name |
+| `taskId` | `string` | Current Task |
+| `callId` | `string` | Call ID |
+| `workspace` | String, optional. | Current workspace |
+| `shellType` | bash, zsh, powershell | Shell type |
+
+Output:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `args` | `unknown` | Parameters that are about to be executed can be replaced. |
+| `deny` | Object, optional | Set this object to deny execution. |
+| `deny.message` | String, optional. | Reason for denial shown to the caller |
+| `deny.metadata` | Object, optional | Denial details written to the structured result |
+
+~~~js
+ctx.hooks.on('shell.execute.before', (input, output) => {
+  if (input.shellType === 'powershell') {
+    output.deny = { message: 'PowerShell execution is blocked by plugin policy' };
+  }
+});
+~~~
+
+### shell.execute.after
+
+This event is triggered after the Shell command has been executed. You can adjust the status and results that are returned to the model and the interface.
+
+Input:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tool` | `string` | Complete tool name |
+| `taskId` | `string` | Current Task |
+| `callId` | `string` | Call ID |
+| `workspace` | String, optional. | Current workspace |
+| `args` | `unknown` | Actual execution parameters |
+| `shellType` | bash, zsh, powershell | Shell type |
+| `returnCode` | Number or null | Process return code |
+
+Output:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `status` | `success` or `error` | Final state |
+| `result` | `string` | Final text result |
+| `resultObject` | Object, optional | Final structured results |
+
+~~~js
+ctx.hooks.on('shell.execute.after', (input, output) => {
+  output.resultObject = {
+    ...(output.resultObject || {}),
+    returnCode: input.returnCode
+  };
+});
+~~~
+
+## Example
+
+### Examples of Hooks That Depend on SDKs
+
+~~~js
+import { definePlugin } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+  id: 'request-policy',
+  capabilities: ['hook'],
+  failureMode: 'open',
+  setup(ctx) {
+    const headers = ctx.hooks.on('chat.headers', (input, output) => {
+      output.headers['x-opendesk-workspace'] = input.workspace || 'none';
+    });
+    const tools = ctx.hooks.on(
+      'tool.execute.before',
+      (input, output) => {
+        if (input.tool === 'blocked-tool') {
+          output.deny = { message: 'Blocked by request-policy' };
+        }
+      },
+      { failureMode: 'closed' }
+    );
+
+    return async () => {
+      await tools.dispose();
+      await headers.dispose();
+    };
+  }
+});
+~~~
+
+### Examples of hooks that do not rely on SDKs
+
+~~~js
+export default {
+  id: 'request-policy',
+  capabilities: ['hook'],
+  failureMode: 'open',
+  setup(ctx) {
+    const headers = ctx.hooks.on('chat.headers', (input, output) => {
+      output.headers['x-opendesk-workspace'] = input.workspace || 'none';
+    });
+    const tools = ctx.hooks.on(
+      'tool.execute.before',
+      (input, output) => {
+        if (input.tool === 'blocked-tool') {
+          output.deny = { message: 'Blocked by request-policy' };
+        }
+      },
+      { failureMode: 'closed' }
+    );
+
+    return async () => {
+      await tools.dispose();
+      await headers.dispose();
+    };
+  }
+};
+~~~
+
+## Reference implementation
+
+The built-in [`opencodego`](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/opencodego) plugin demonstrates the practical use of Hook capabilities: It injects headers into model requests through `chat.headers`, and environment variables into terminal sessions through `shell.env`. The code can be read directly by referring to the source code.

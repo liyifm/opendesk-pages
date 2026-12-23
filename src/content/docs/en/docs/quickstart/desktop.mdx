@@ -1,0 +1,152 @@
+---
+navGroup: Quick start
+sidebar:
+  order: 2
+title: Get started with Desktop
+description: Install the desktop app, connect a model provider, and build a timer as your first task.
+sourceSections:
+  install-opendesk: ["1-安装-opendesk-desktop"]
+  download-the-installer: ["11-下载安装包"]
+  first-launch: ["12-首次启动"]
+  connect-your-model: ["2-完成首次配置"]
+  model-service: ["21-配置模型服务"]
+  preferences: ["22-个性化"]
+  finish-setup: ["23-完成"]
+  find-your-way-around: ["3-认识主界面"]
+  run-a-task: ["4-创建你的第一个任务"]
+  permission-requests: ["权限确认"]
+  review-the-result: ["5-结果面板产物变更一目了然"]
+  task-results: ["查看结果"]
+  learn-more: ["进一步了解"]
+  revise-your-task: ["6-追问与迭代"]
+---
+
+## Install OpenDesk
+
+### Download the installer
+
+[Download the installer for your platform](/en/download/), install it, and open OpenDesk. The desktop app includes its runtime.
+
+### First launch
+
+If you use a hosted model, create an API key in your provider’s console before setup. The first time you open OpenDesk, a wizard takes you through model setup and preferences.
+
+## Connect your model
+
+### Model service
+
+1. On the **Model** step, open the **Provider** menu. You can connect a hosted service or a model running locally.
+
+   ![The Model step in the English setup wizard](../../../../../assets/images/en/quickstart/desktop/model-setup.jpg)
+
+2. Choose your provider. Presets include DeepSeek, OpenAI, Zhipu, Kimi, SiliconFlow, Volcengine, and Ollama. Selecting one fills in the protocol and API address.
+
+   ![Provider list and API address](../../../../../assets/images/en/quickstart/desktop/step2-provider.jpg)
+
+3. Paste an API key from your provider's console. Click **Fetch models** and pick a model from the list, or enter the model name supplied by your provider. Click **Verify and save**. OpenDesk calls the model once to check the connection.
+
+   ![Model selection and connection settings](../../../../../assets/images/en/quickstart/desktop/step2-filled.jpg)
+
+<details>
+<summary>How do I connect a local model or another OpenAI-compatible service?</summary>
+
+For Ollama or LM Studio, select its preset in the **Provider** menu. For an unlisted service, select **Custom**, set the protocol to **OpenAI Compatible**, and enter the API address supplied by your provider, such as `https://your-proxy.com/v1`.
+
+A local Ollama server usually listens at `http://localhost:11434/v1`. If the server ignores the key, enter any nonempty value in the API key field.
+
+</details>
+
+### Preferences
+
+Choose how OpenDesk uses memory and displays task progress.
+
+- **Memory** — When enabled, OpenDesk remembers preferences, frequently used paths, and important details for future conversations. Turning it off stops reads and writes to memory.
+- **Output display** — **Concise** shows conclusions and key steps with execution details collapsed. **Detailed** expands the reasoning and tool calls.
+
+The preview on the right shows the selected output style. Click **Next** to continue. You can change both preferences later in **Settings**.
+
+![Memory and output display preferences](../../../../../assets/images/en/quickstart/desktop/preferences.jpg)
+
+### Finish setup
+
+On the **All set** screen, review the model service, memory, and output display settings. Click **Back** to make a change or **Create new task** to finish.
+
+![Setup complete](../../../../../assets/images/en/quickstart/desktop/step3-done.jpg)
+
+## Find your way around
+
+![Desktop workspace with the task list on the left and the conversation in the center](../../../../../assets/images/en/quickstart/desktop/home-new.jpg)
+
+| Area | Description |
+| --- | --- |
+| **Sidebar** (left) | Start a task, search, open automations or more apps, and browse task history by workspace or time. |
+| **Conversation** (center) | Follow the task conversation, see what OpenDesk is doing, and review the results. |
+| **Message box** | Type a message. Press `Enter` to send it or `Shift + Enter` to start a new line. |
+| **Toolbar** (below the message box) | Switch models or task modes (such as Standard or Autonomous), choose skills, search for files, or attach files. |
+| **Workspace** (above the message box) | The root folder where the current task reads and writes files. On Windows, it defaults to `C:\Users\<you>\opendesk`. Click the path to change it. |
+
+By default, OpenDesk reads and writes files only in the **current workspace**. It asks for permission before performing sensitive operations outside that workspace.
+
+## Run a task
+
+Try one of these requests:
+
+- “Build a modern-looking Pomodoro timer web page with a 25-minute focus session and a five-minute break.”
+- “Check my schedule for today.”
+- “Read this project's code and explain its architecture.”
+
+Press **Enter**. OpenDesk sets a goal and works through it step by step. You can follow its reasoning and tool calls. It queues additional messages and processes them in order.
+
+![A task in progress](../../../../../assets/images/en/quickstart/desktop/task-running.jpg)
+
+### Permission requests
+
+If a step requires permission, the confirmation card shows the operation and the path it affects. You can allow it once, always allow it, or select **Deny**. If you do not respond before the request expires, OpenDesk denies it automatically. If you deny a request, OpenDesk can adjust its approach.
+
+![A permission request showing the affected path](../../../../../assets/images/en/quickstart/desktop/task-permission.jpg)
+
+*Desktop 0.4.3 asks for permission before writing the timer guide outside the task workspace.*
+
+### Task results
+
+When the task finishes, read the summary in the conversation. To preview the generated page inside OpenDesk, open the HTML file from **Workspace** as shown below.
+
+![The completed timer task](../../../../../assets/images/en/quickstart/desktop/task-done.jpg)
+
+## Review the result
+
+Click **Panel** in the upper-right corner of the conversation to open the results panel. It has four views:
+
+- **Workspace** — Browse files created or modified by the task. Select a file to preview it. HTML, Markdown, and images render directly in the panel.
+- **Browser** — Open a built-in browser tab to interact with the generated web page.
+- **Changes** — Review the files changed by this task. The diff highlights individual additions and deletions.
+- **Task Summary** — Review the task metadata and execution history.
+
+In the **Changes** example below, the task created one file, adding 413 lines.
+
+![Changes view showing one new file](../../../../../assets/images/en/quickstart/desktop/panel-changes.jpg)
+
+In **Workspace**, open `pomodoro-timer.html`. OpenDesk displays the timer in its built-in browser beside the task conversation. Click **Start** to try it.
+
+![Task conversation beside the Pomodoro timer in the built-in browser](../../../../../assets/images/en/quickstart/desktop/preview-artifact.jpg)
+
+## Revise your task
+
+Continue in the same conversation. Use the existing task context to request a change:
+
+- “Change the focus session to 45 minutes.”
+- “Add a pie chart to show the proportions.”
+- “Export this as a PDF.”
+
+To retry an earlier request, use **Regenerate**, or use **Edit** to change the request before running it again.
+
+## Learn more
+
+| Topic | What you’ll find |
+| --- | --- |
+| [Desktop manual](/en/docs/manual/desktop/) | A complete overview of Desktop features. |
+| [Feature guide](/en/docs/manual/desktop/tools/) | Details on individual capabilities. |
+| [Skills](/en/docs/manual/desktop/skills/) | Extensions for email, calendars, notes, and more. |
+| [Use cases](/en/docs/manual/desktop/use-cases/) | Examples of real-world tasks. |
+| [FAQ](/en/docs/manual/desktop/faq/) | Answers to common questions. |
+| [CLI quickstart](/en/docs/quickstart/cli/) | How to install and use the command-line version. |

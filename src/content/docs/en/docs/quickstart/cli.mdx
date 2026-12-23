@@ -1,0 +1,165 @@
+---
+navGroup: Quick start
+sidebar:
+  order: 1
+title: Get started with the CLI
+description: Install OpenDesk in a terminal, set up a model, and start a task.
+sourceSections:
+  install-third-party-skills: ["24-安装第三方技能-skills"]
+  install-nodejs: ["11-安装nodejs运行环境","在鸿蒙pc上安装nodejs","在其他平台上安装nodejs", "nodejs"]
+  install-the-cli: ["1-在命令行中使用-opendesk"]
+  harmonyos-pc-installer: ["12-在鸿蒙pc上通过一键安装脚本安装-opendesk-cli"]
+  install-with-npm: ["13-通过-npm-安装-opendesk-cli", "npm-install"]
+  connect-a-model-and-start-a-task: ["14-快速完成初始配置", "initial-config"]
+  share-a-configuration: ["15-与你的朋友分享配置", "share-config"]
+  update-opendesk: ["16-版本升级", "upgrade"]
+  configure-channels-search-and-mcp-servers: ["2-进阶配置"]
+  connect-messaging-channels: ["21-配置消息渠道"]
+  configure-search: ["22-配置搜索引擎"]
+  install-an-mcp-server: ["23-安装第三方-mcp-server"]
+---
+
+import EnglishWalkthrough from '../../../../../components/EnglishWalkthrough.astro';
+
+## Install Node.js
+
+On HarmonyOS PC, search AppGallery for **DevNode-OH** and install it. Close and reopen Terminal, then run `node -v` to check the installation. For example:
+
+```text
+$ node -v
+v24.13.0
+```
+
+![DevNode-OH in AppGallery](../../../../../assets/images/en/quickstart/hmdevnode.png)
+
+*Search AppGallery for `devnode` and select **DevNode-OH**. The **Open** button means it is already installed on this PC.*
+
+Add npm's global executable directory to your shell path so the terminal can find the `opendesk` command:
+
+```sh
+echo 'export PATH=$(npm prefix -g)/bin:$PATH' >> "$HOME/.zshrc"
+source ~/.zshrc
+```
+
+If you plan to build software, you can also install **Devbox** for compilers and build tools, and **Python Installer** (listed as **Python安装器**) for Python, from AppGallery.
+
+- **Windows:** Install Node.js with [nvm-windows](https://github.com/coreybutler/nvm-windows).
+- **macOS and Linux:** Use [nvm](https://github.com/nvm-sh/nvm).
+
+## Install the CLI
+
+### HarmonyOS PC installer
+
+After installing Node.js, run:
+
+```sh
+curl -O https://raw.gitcode.com/openharmony-robot/OpenDesk/raw/main/scripts/install_ohos.sh && sh ./install_ohos.sh
+```
+
+The wizard checks your platform, Node.js, npm, and shell path. It configures the npm mirror and asks which build to install. Choose **1** for nightly (the default) or **2** for stable. If OpenDesk is already installed, the wizard asks before replacing it. The wizard shows the npm mirror it selects. To restore npm’s default registry later, run `npm config delete registry`. You will configure your own model service after installation.
+
+Example installer output (translated):
+
+```text
+1/5  Check platform: OpenHarmony detected
+2/5  Check runtimes: Node.js v24.13.0, npm v11.6.2
+3/5  Check PATH: npm global bin directory already present
+4/5  Set npm registry: https://registry.npmmirror.com
+5/5  Install OpenDesk CLI
+     1) Nightly (default)    2) Stable
+     Select [1/2]:
+     Existing installation: 0.2.0-nightly-20260522
+     Overwrite? [Y/n]: y
+```
+
+### Install with npm
+
+For the stable release, run:
+
+```sh
+npm i -g "@bitclub.ai/opendesk-cli"
+```
+
+For the latest changes, install the nightly build instead:
+
+```sh
+npm i -g "@bitclub.ai/opendesk-cli@nightly"
+```
+
+If you are in mainland China, you can select the npm mirror before installing:
+
+```sh
+npm config set registry https://registry.npmmirror.com
+```
+
+## Connect a model and start a task
+
+Launch the CLI from your terminal:
+
+```sh
+opendesk
+```
+
+On first launch, or whenever no usable model is configured, OpenDesk prompts you to set one up.
+
+![First launch with no model configured](../../../../../assets/images/en/quickstart/firsttime.png)
+
+Type `/config` and press **Enter**. Add your provider, enter its API key, add the model you want to use, and select it as the default. See [Model configuration](/en/docs/introduction/config/) for the fields and screenshots.
+
+At the prompt, try “List the files in my workspace and tell me what each is for.” Follow the progress in the conversation. See [Start your first task](/en/docs/introduction/chat/) to switch between tasks or attach files.
+
+## Share a configuration
+
+Run `/quickpass config base` to export the API address, API key, and model settings. Anyone with the exported text can recover and use the key. Keep it out of screenshots and public messages.
+
+Example export (contents omitted):
+
+```text
+[[OpenDesk basic configuration -- <CONFIGURATION OMITTED>]]
+```
+
+To import your configuration, paste the entire QuickPass export into the OpenDesk chat box and press **Enter**.
+
+## Update OpenDesk
+
+Type `/upgrade` to choose the latest stable or nightly build.
+
+## Configure channels, search, and MCP servers
+
+Both Desktop and the CLI accept setup requests in conversation.
+
+### Connect messaging channels
+
+Scan a QR code to reach your agent from another device. Choose the instructions for your messaging app:
+
+- [Connect Feishu](/en/channels/feishu/)
+- [Connect Weixin](/en/channels/weixin/)
+
+### Configure search
+
+- **Free engines enabled by default:** Bing (China and global), DuckDuckGo, and arXiv.
+- **Commercial services:** Register with [Exa](https://exa.ai/), [Tavily](https://www.tavily.com/), [Brave Search](https://brave.com/search/api/), or [Bocha](https://open.bochaai.com/) to obtain an API key.
+
+To manage search engines, try these requests:
+
+- “Which search engines can I use?”
+- “Disable all search engines except Bing.”
+- “Set up Exa Search.”
+
+<EnglishWalkthrough
+  name="configure-exa"
+  title="Set up Exa as the default web search engine in the OpenDesk CLI"
+  poster="/assets/videos/en/configure-exa-poster.jpg"
+>
+  The demo saves Exa as the default search engine using a placeholder key. To run a search, enter your own Exa API key privately and start a new session.
+</EnglishWalkthrough>
+
+### Install an MCP server
+
+Ask OpenDesk to install a server by name or give it the project's URL. With a URL it can look up the configuration directly; with a name it searches for the project.
+
+<EnglishWalkthrough name="install-mcp" title="Install DeepWiki and list its tools" />
+
+## Install third-party skills
+
+See [Desktop skills](/en/docs/manual/desktop/skills/) for the available skills.

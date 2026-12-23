@@ -1,0 +1,85 @@
+---
+navGroup: User manuals
+sidebar:
+  order: 26
+title: Desktop skills
+description: "Introduction to OpenDesk Skill System"
+---
+
+import EnglishWalkthrough from '../../../../../../components/EnglishWalkthrough.astro';
+
+# Skill System
+
+Besides core capabilities, OpenDesk provides specialized extensions through the **Skills** system. Each skill focuses on a specific scenario—email, calendar, notes, browser, etc.—and is automatically invoked as needed.
+
+<EnglishWalkthrough name="browse-skills" title="Schedule a weekly report reminder">
+  Ask for a reminder every Friday at 5 PM. Open **Automations** and select **Weekly report** to check the schedule and next run.
+</EnglishWalkthrough>
+
+---
+
+## Skill Overview
+
+| Category | Skill | What can it do? | Typical Scenarios |
+|------|------|---------|---------|
+| **Personalization** | Character Setting Management | Customize the Personality and Communication Style of AI | Make it more formal/more casual/more engaging |
+| **Email** | Email Configuration | Add and manage email account | Integrate work email and personal email |
+| | Email Operations | Sending, receiving, searching, replying, and flagging emails | Check emails, write replies, search archives |
+| **Schedule** | Schedule Management | View/Add/Modify Calendar and Meetings | Schedule meetings and set reminders |
+| **Notes** | Note management | Create, edit, search, and organize notes | Knowledge management, meeting notes |
+| **Browser** | Browser operations | Open the web page, click on the interaction, and extract the data | Automatically fill out forms, collect information, and take screenshots |
+| | Browser maintenance | Clear history and data | Privacy Protection |
+| **Knowledge Base** | Knowledge Base Configuration | Integrate with Enterprise Knowledge Base | Connect to the company's internal document system |
+| | Knowledge Base Search | Search knowledge base content to answer questions | Check policies, find standards, search documents |
+| **Search** | Search Configuration | Customize search engines and search sources | Switch search engines, add professional search |
+| **Development** | Programming tutorials | Interactive Programming Learning Based on Code Repository | Learn new languages and deepen your understanding of the framework. |
+| **Efficiency** | Global Todo | Set up scheduled or periodic reminder tasks | Daily stand-up reminders, periodic task notifications |
+| **Messages** | Message Channels | Integrate with Weixin, Feishu, and other communication platforms | Multi-end message synchronization, mobile office |
+| **Device** | Device Management | Manage Intelligent Device Nodes | IoT Device Control, Smart Home |
+| **Extension** | Skill Management | Install, Update, and Remove Skills | On-demand scalability feature |
+| | MCP Service | Integrating External Tools and Services | Third-party Integration, Custom Toolchain |
+
+---
+
+## How do I use it?
+
+### Simplest: Just state the requirement.
+
+Most of the time, you just need to naturally describe the requirements, and OpenDesk will automatically identify and invoke the corresponding skill.
+
+- "Check my emails for today" → Automatically uses the email skill
+- "Help me schedule a meeting at 3 PM tomorrow" → Automatically uses the schedule skill
+- "Search my notes for content related to AI" → Automatically use the note skill
+
+### In case of ambiguity: specify the skill name
+
+If the requirement can be interpreted in multiple ways, it can be explicitly specified:
+
+- "Use the email skill to check my unread emails for me"
+- "Open this page in your browser and extract the table data."
+
+---
+
+## Combine skills
+
+Complex tasks often require multiple skills to cooperate:
+
+| Task | Skills used | Process |
+|------|-----------|------|
+| Schedule a meeting and notify attendees | Calendar + Email + Notes | Create Schedule → Send Notification Email → Make Meeting Minutes Template |
+| Prepare a weekly work summary | Notes + File Handling + Email | Collect notes from last week → Integrate into a report → Send |
+| Archive data by collecting from the web | Browser + File Handling + Knowledge Base | Web Extraction → Local Save → Into Knowledge Base |
+
+---
+
+## Expand more skills
+
+The skills of OpenDesk can continuously expand:
+
+- Install community-contributed new skills through the skill management.
+- Support the integration of external services and tools that comply with the MCP standard
+- Enterprise users can develop customized internal skills.
+
+---
+
+*Next: [Use Cases](/en/docs/manual/desktop/use-cases/)*

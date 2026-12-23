@@ -1,0 +1,423 @@
+---
+navGroup: Plugin development
+sidebar:
+  order: 52
+title: Develop a messaging channel
+description: "Implementing Channels in the plugin: message sending and receiving, scanning/parameter-based login, multiple accounts, media and structured interactions (permission approval/askUser cards)."
+---
+
+import VersionNote from '../../../../../../components/VersionNote.astro';
+
+<VersionNote since="0.3.6" />
+
+Through `ctx.channels.register`, plugins can integrate third-party IM platforms (such as Weixin, Feishu, Zalo, etc.) into OpenDesk, serving as message channels. These channels are responsible for logging in, connecting, and sending/receiving messages on the platform side. The binding of sessions, message distribution strategies, and task routing on the OpenDesk side are handled by `channelmgr`.
+
+After channel access, users can engage with the Agent within the channel: Incoming messages are delivered to the Agent, and the Agent's responses are sent back to the original session through the channel. Once the channel declares the `interactive` capability, permissions approval, questions to the User, and session switching options (available since version 0.3.10) can be delivered to users in the form of structured interaction cards (such as Feishu confirmation cards).
+
+The built-in plugins [`feishu`](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/feishu) and [`weixin`](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/weixin) represent complete implementations of channels, which can be used as references.
+
+## Capability Statement
+
+Both the manifest and the entry objects need to declare the `channel` capability.
+
+~~~json
+{
+  "schemaVersion": 1,
+  "id": "my-channel",
+  "displayName": "My Channel",
+  "entry": "./index.mjs",
+  "apiVersion": 1,
+  "capabilities": ["channel"]
+}
+~~~
+
+In `setup(ctx)`, create a Channel instance and call `ctx.channels.register(channel)` to register it:
+
+~~~js
+import { definePlugin } from '@bitclub.ai/opendesk-plugin-sdk';
+import { MyChannel } from './my-channel.mjs';
+
+export default definePlugin({
+  id: 'my-channel',
+  capabilities: ['channel'],
+  setup(ctx) {
+    const channel = new MyChannel();
+    return ctx.channels.register(channel);
+  }
+});
+~~~
+
+`ctx.channels.register` returns PluginRegistration. When a plugin is disabled, uninstalled, or the host reloaded, the registered channels will be released along with the plugin. The channel ID (`ChannelMeta.id`) is globally unique. Conflicts with another plugin can lead to failed plugin activation.
+
+## Channel interface
+
+Channel is a class instance that implements the following contracts:
+
+| Members | Types | Required fields | Description |
+| --- | --- | --- | --- |
+| meta | `ChannelMeta` | Yes | Channel metadata: id, label, description, aliases |
+| capabilities | `ChannelCapabilities` | Yes | Channel capabilities: conversation formats, media types, topic-based responses, structured interactions. |
+| configSchema | `object` | No | JSON Schema with non-sensitive configurations is used by OpenDesk to render the configuration interface. |
+| setChannelRuntimeContext | `function` | Yes | OpenDesk injects the runtime context; developers need to save it themselves. |
+| listAccounts | `async function` | Yes | List of logged-in/configured accounts |
+| supportLoginWithQr | `boolean` | Yes | Does it support login via scanning codes? If true, two QR-related methods must be implemented. |
+| getAccountLoginQr | `function` | For QR sign-in | Start a sign-in session and return the QR session details. |
+| loginAccountWithQrWait | `function` | For QR sign-in | Poll for confirmation and return the signed-in account. |
+| getAccountLoginParams | `function` | No | Description of the form fields used for parameter login. This information is used to render the login form. |
+| loginAccountWithParams | `function` | For form-based sign-in | Sign in using the submitted values and return the account. |
+| checkAccountStatus | `function` | Yes | Proactively check whether the account connection is functioning properly (e.g., whether the token has expired). |
+| logoutAccount | `function` | Yes | Log out of the account and clear any persistent credentials associated with it. |
+| start | `async function` | Yes | Enable persistent connections for the account (WebSocket/Polling/WebHook subscription) |
+| stop | `function` | Yes | Disconnect the account and clean up its resources. |
+| reload | `function` | No | Configuring the entry for hot update; if not implemented, execute stop + start. |
+| sendOutboundMessage | `async function` | Yes | Message sent to the target. The platform returns the message ID as a confirmation code. |
+| sendInteraction | `async function` | When `interactive` is true | Deliver a structured interaction request to the user. |
+
+### ChannelMeta
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `string` | Channel unique identifier, globally unique |
+| `label` | `string \| object` | User-oriented channel names; supports localization options in `{ en, zh }` formats. |
+| `description` | `string` | Channel description, displayed in channel management settings. |
+| `aliases` | `string[]` | Channel aliases |
+| `icon` | `string` | Icon (optional) |
+
+### ChannelCapabilities
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `chatTypes` | `array` | Supported conversation modes: `direct` (private chat), `group` (group chat) |
+| `media` | `boolean` | Whether media transmission and reception are supported. Default value: false |
+| `threading` | `boolean` | Does this feature support threaded replies? |
+| `interactive` | `boolean` | Does it support structured user interactions? (Permissions approval/askUser cards) |
+
+## Lifecycle
+
+The order in which OpenDesk calls channel instances:
+
+~~~text
+define(channel)
+  -> setChannelRuntimeContext(ctx)      // Inject the runtime context.
+  -> listAccounts()                     // Enumerating configured accounts
+  -> For each account: start(account)            // Establishing a persistent connection
+  -> New sign-in -> start(newAccount)
+  -> Sign-out   -> stop(accountId) + logoutAccount(accountId)
+  -> Config change   -> reload(config) or stop + start
+  -> Disable/uninstall  -> stop each account
+~~~
+
+The `setChannelRuntimeContext` method may be called multiple times before logging in and starting the application. OpenDesk injects context with the `accountId` each time a user account is started. In scenarios involving multiple accounts, the context received by each account during startup includes their respective `accountId`. It is important to ensure that this context is saved in an idempotent manner.
+
+### Account management
+
+Credentials are persisted by the channel itself. OpenDesk does not store any platform-related credentials. Channels typically save credentials in the `ctx.dataDir` directory (a dedicated folder created for each channel). For example: `ctx.dataDir/accounts/<accountId>.json`.
+
+- `listAccounts` reads from the persistent storage and returns a list of `{ accountId, accountName }`.
+- `checkAccountStatus(accountId)` returns `{ ok, message }`. OpenDesk uses this information to display the health status of the account.
+- `logoutAccount(accountId)` Removes the persistent credentials associated with this account.
+
+### Scan the code to log in.
+
+When `supportLoginWithQr = true`, two methods are implemented:
+
+- `getAccountLoginQr()` initiates a scan session with the platform, returning `{ qrUrl, sessionKey, expiresAt? }`. `qrUrl` can be the URL of the QR code image or the string containing the QR code data. The OpenDesk UI will then render the QR code based on this information.
+- `loginAccountWithQrWait(session, onProgress?)` will poll for the result of scanning the QR code. During the polling period, the progress of the UI will be updated using callbacks such as `onProgress?.('Waiting for QR code scanning...')`, `onProgress?.('QR code scanned, please confirm on your phone')`. After the scan is confirmed, the credentials will be stored and `{ accountId, accountName }` will be returned. If the process times out or fails, an error will be thrown.
+
+### Logging in with parameters
+
+`getAccountLoginParams()` returns a description of the form fields: `{ name, displayName, required, type?: 'text' | 'password' }`. The `loginAccountWithParams(values)` method uses the form values to perform login. Channels can support both scanning and parameter-based login methods, or only one of them.
+
+`displayName` can be either a string or a localized object (e.g., `{en: 'Phone number', zh: '手机号'}`). OpenDesk will parse this value according to the current language setting (since version 0.4.2).
+
+### Localization of channel copy texts
+
+The `ctx.locale` provided by the runtime context serves as the language source for channels to display visible text to users, such as status messages, interactive cards, and error notifications. This feature operates on a dynamic basis, updating the value immediately when the user switches languages. It can be utilized in conjunction with the SDK’s `resolvePluginLocalizedText` function.
+
+~~~js
+import { resolvePluginLocalizedText } from '@bitclub.ai/opendesk-plugin-sdk';
+
+const text = resolvePluginLocalizedText({ en: 'Connected', zh: '已连接' }, ctx.locale);
+ctx.setStatus({ online: true, statusText: text }, accountId);
+~~~
+
+The plugin for the language package (`resources.locales`) affects the OpenDesk interface itself and does not override messages sent to users by channels. Channel texts need to be parsed using `ctx.locale`.
+
+## Runtime context
+
+The ctx injected through `setChannelRuntimeContext` (of type `ChannelRuntimeContext`) serves as the sole channel through which channels interact with OpenDesk.
+
+| Members | Types | Description |
+| --- | --- | --- |
+| channelId | `string` | Channel ID |
+| accountId | `string` | The account used to inject this context (used to distinguish between multiple accounts). |
+| config | `object` | Non-sensitive configurations maintained by OpenDesk (read-only) |
+| locale | `string` | Current interface language (BCP-47 tag, e.g., `zh-CN`). Reads the value dynamically; returns the new language setting after switching (since version 0.4.2). |
+| dataDir | `string` | Channel-specific data directory: `<opendesk>/channels/<channelId>/` |
+| resolvePath | `function` | Resolve relative paths to within dataDir. |
+| dispatch | `function` | Deliver incoming messages; OpenDesk processes conversations and decides whether to reuse the current task or create a new one based on the message distribution policy. |
+| dispatchInteraction | `function` | Returning information about the user’s actions on the interactive card |
+| setStatus | `function` | Report the connection status (connected/disconnected/error). |
+| emit | `function` | Send extended events to OpenDesk (e.g., issues related to expired codes or need for reauthorization). |
+| fetch | `function` | System-level fetch mechanism, inherits the proxy configuration from OpenDesk. |
+| logger | `object` | Loggers with channel prefixes (info/warn/error/debug) |
+
+## Incoming messages
+
+After receiving a new message, the persistent connection creates a `ChannelInboundMessage` and calls `ctx.dispatch(message)`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `messageId` | `string` | Platform message ID. This field is used by OpenDesk for deduplication purposes. Platforms without a unique ID can be left blank. |
+| `accountId` | `string` | Account to which the message belongs (must be explicitly specified in case of multiple accounts). |
+| `chatType` | `string` | `direct` or `group` |
+| `sender` | `object` | `{ id, name? }`, private messaging scenario for the counterpart user |
+| `group` | `object` | Required when `chatType` is `group`: `{ id, name? }` |
+| `text` | `string` | Message text |
+| `media` | `array` | Media attachments |
+| `replyToMessageId` | `string` | Source message ID of the response to be referenced |
+| `threadId` | `string` | Thread ID for the topic-based reply scenario |
+| `timestamp` | `number` | Message timestamp |
+| `raw` | `unknown` | Original platform event object. Pass through for debugging purposes. |
+
+An inbound media attachment has the shape `{ path?, url?, contentType?, fileName? }`. The channel downloads remote media and sets `path` to the local file so OpenDesk can read it for the agent. Set `contentType` to the actual MIME type, such as `image/jpeg`, to avoid relying on the file extension.
+
+Delivery is asynchronous: `await ctx.dispatch(inbound)` ensures that OpenDesk completes its policy evaluation and routing processes. Channels should not clear any message-related states before the dispatch operation returns.
+
+OpenDesk looks up the task bound to the sender in a direct chat or the group ID in a group chat. A missing or invalid binding always starts a new task. For an existing binding, the account’s routing policy (since 0.3.10) determines what happens. `sticky` reuses the task. `timeout` starts a new one when the idle period exceeds the threshold (one day by default). `smart` asks the model which task the message belongs to and falls back to a 15-minute idle threshold if the model cannot decide.
+
+## Outbound messages
+
+Implementing `sendOutboundMessage(message)` to send the agent’s response:
+
+~~~js
+await channel.sendOutboundMessage({
+  to: { chatType: 'direct', recipientId: 'user_123' },
+  accountId: 'bot_001',
+  message: { text: 'Hello, how can I help?' }
+});
+~~~
+
+- `to.chatType` is determined by OpenDesk based on the type of session recorded upon receipt of the request. For `direct` type, only `recipientId` needs to be provided; for `group` type, both `groupId` and `recipientId` must be specified.
+- `accountId` specifies the account used for sending messages (corresponding to an `accountId` returned by `listAccounts`).
+- `message.text` contains text data. `message.media`, upon being sent out, can either be a local `path` or a remote `url` provided by OpenDesk. The channel is responsible for uploading or processing these media files.
+- The result `{ messageId? }` is returned, indicating that the request on the platform side has been successfully processed.
+
+## Structured interaction
+
+After the channel declares `capabilities.interactive: true` and implements `sendInteraction`, OpenDesk will convert permission approvals and user interaction requests into `ChannelInteractionRequest`. The channel then renders this information as an interactive UI that is visible to users (similar to Feishu confirmation cards). When users click on the channel side, the channel returns the results through `ctx.dispatchInteraction(event)`.
+
+`ChannelInteractionRequest`：
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `interactionId` | `string` | It is the unique interaction ID. Callback requests are associated through this ID. |
+| `kind` | `string` | `approval` (permission approval), `askUser` (asking questions to users), or `selection` (single-choice list, available since version 0.3.10). |
+| `to` | `object` | Outbound destination (same as `sendOutboundMessage`) |
+| `accountId` | `string` | Target Account ID |
+| `expiresAt` | `number` | Expiration time (in milliseconds). If no response is received after the expiration time, it is considered a cancellation. |
+| `payload` | `object` | Specific details for approval or inquiries |
+
+There are three forms of `payload`:
+
+- `approval`: `{ prompt, tool?, requests, confirmLabel?, cancelLabel? }`. `requests` contains a list of permissions for which authorization is requested.
+- `askUser`: `{ questions: [{ question, header, options, multiple? }] }`. The `options` is a list of `{ label, description }` structures.
+- `selection` (starting from version 0.3.10): `{ header, options, hint? }`. `options` is a list of `{ label, value }`, where `value` represents the identifier returned in response, such as the task ID. `hint`, on the other hand, is an optional explanatory text that can be added at the end of the list (e.g., instructions for pagination syntax). This feature is commonly used during session switching within a channel (e.g., using the `/list` command). OpenDesk treats the list of tasks that can be selected as a single-choice request. Users can select a task by clicking on it, and the corresponding task will be resumed.
+
+The rendering methods for the three `kind` are determined by the channel based on platform capabilities: [Feishu](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/feishu) renders options as button cards, while [Weixin](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins/weixin) renders them as numbered text. It is also possible to parse the numbers of user replies. You can refer to the built-in implementations of both systems for more details.
+
+Send the user’s response through `ctx.dispatchInteraction(event)` with `{ kind, interactionId, accountId?, operator, decision?, answers?, selected?, cancelled?, raw? }`. For an approval, set `decision` to `allow` or `deny`. For `askUser`, map each question index in `answers` to an array of selected option labels. For `selection`, set `selected` to the chosen option’s string `value`. Set `cancelled: true` when the user cancels or the card expires.
+
+When the channel does not implement `sendInteraction`, or when `interactive` is not set to true, OpenDesk will not provide any interactive tools to the agent. In such cases, the permission request will be automatically rejected, and `askUser` will return a cancellation result. This prevents situations where no one responds at all, resulting in a situation where no action is taken at all.
+
+## Complete example
+
+A simplified channel that uses long-term polling for message reception, QR code login, and self-management of credentials:
+
+~~~js
+import fs from 'node:fs';
+import path from 'node:path';
+
+export class DemoChannel {
+  // Metadata and Capability Statements
+  meta = {
+    id: 'demo',
+    label: { en: 'Demo IM', zh: '示例渠道' },
+    description: 'A minimal demo channel',
+    aliases: ['demo-im']
+  };
+  capabilities = { chatTypes: ['direct', 'group'], media: false };
+  supportLoginWithQr = true;
+
+  constructor() {
+    this._ctx = null;
+    this._controllers = new Map(); // accountId -> AbortController
+    this._accounts = {};           // It is a temporary memory account table used for demonstrations. In production environments, it should be persisted in ctx.dataDir.
+  }
+
+  // Runtime context: Save it here. All subsequent operations will be performed from this context.
+  setChannelRuntimeContext(ctx) {
+    this._ctx = ctx;
+  }
+
+  // ── Account Management ───────────────────────────────────────────────────────────
+
+  listAccounts() {
+    return Object.entries(this._accounts).map(([accountId, data]) => ({
+      accountId,
+      accountName: data.accountName || accountId
+    }));
+  }
+
+  checkAccountStatus(accountId) {
+    return this._accounts[accountId]
+      ? { ok: true, message: 'logged in' }
+      : { ok: false, message: 'not logged in' };
+  }
+
+  logoutAccount(accountId) {
+    delete this._accounts[accountId];
+  }
+
+  // ── Scan the code to log in ───────────────────────────────────────────────────────────────────
+
+  async getAccountLoginQr() {
+    const ctx = this._ctx;
+    const resp = await ctx.fetch('https://demo.example/api/qr', { method: 'POST' });
+    const data = await resp.json();
+    return { qrUrl: data.qr_url, sessionKey: data.session_key };
+  }
+
+  async loginAccountWithQrWait(session, onProgress) {
+    const ctx = this._ctx;
+    const deadline = Date.now() + 5 * 60 * 1000;
+    while (Date.now() < deadline) {
+      const resp = await ctx.fetch(
+        `https://demo.example/api/qr/status?key=${session.sessionKey}`
+      );
+      const status = await resp.json();
+      if (status.confirmed) {
+        const accountId = status.account_id || 'default';
+        this._accounts[accountId] = { token: status.token, accountName: status.name };
+        onProgress?.('Signed in');
+        return { accountId, accountName: status.name };
+      }
+      onProgress?.(status.scanned ? 'Code scanned. Confirm on your phone.' : 'Waiting for scan...');
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+    throw new Error('demo: QR login timeout');
+  }
+
+  getAccountLoginParams() {
+    return [];
+  }
+
+  // – Running the lifecycle –———————————————————————
+
+  async start(account) {
+    const accountId = account.accountId;
+    const ctx = this._ctx;
+    if (this._controllers.has(accountId)) return; // It is already running.
+
+    const controller = new AbortController();
+    this._controllers.set(accountId, controller);
+    ctx.setStatus({ online: true, statusText: 'Connecting' }, accountId);
+
+    const loop = async () => {
+      while (!controller.signal.aborted) {
+        try {
+          const resp = await ctx.fetch('https://demo.example/api/getupdates', {
+            method: 'POST',
+            body: JSON.stringify({ token: this._accounts[accountId].token }),
+            signal: controller.signal
+          });
+          const data = await resp.json();
+          for (const msg of data.messages) {
+            await this._handleIncoming(accountId, msg);
+          }
+          ctx.setStatus({ online: true, statusText: 'Connected' }, accountId);
+        } catch (err) {
+          if (controller.signal.aborted) break;
+          ctx.setStatus({ online: false, statusText: 'Reconnecting', error: err?.message }, accountId);
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+        }
+      }
+      this._controllers.delete(accountId);
+    };
+    loop().catch((err) => {
+      ctx.setStatus({ online: false, statusText: 'Connection error', error: err?.message }, accountId);
+      this._controllers.delete(accountId);
+    });
+  }
+
+  async _handleIncoming(accountId, msg) {
+    const ctx = this._ctx;
+    const groupId = msg.group_id;
+    const inbound = {
+      messageId: msg.message_id,
+      accountId,
+      chatType: groupId ? 'group' : 'direct',
+      sender: { id: msg.sender_id },
+      group: groupId ? { id: groupId } : undefined,
+      text: msg.text || '',
+      timestamp: msg.create_time_ms || Date.now(),
+      raw: msg
+    };
+    await ctx.dispatch(inbound);
+  }
+
+  async stop(accountId) {
+    const controller = this._controllers.get(accountId);
+    if (controller) {
+      controller.abort();
+      this._controllers.delete(accountId);
+    }
+  }
+
+  // – Outbound traffic ───────────────────────────────────────────────────────────────
+
+  async sendOutboundMessage(message) {
+    const ctx = this._ctx;
+    const account = this._accounts[message.accountId];
+    if (!account) throw new Error(`demo: account ${message.accountId} not configured`);
+    const resp = await ctx.fetch('https://demo.example/api/send', {
+      method: 'POST',
+      body: JSON.stringify({
+        token: account.token,
+        to: message.to.recipientId,
+        text: message.message?.text || ''
+      })
+    });
+    if (!resp.ok) throw new Error(`demo: send failed with HTTP ${resp.status}`);
+    const result = await resp.json();
+    return { messageId: result.message_id };
+  }
+}
+~~~
+
+Supporting Entries:
+
+~~~js
+import { definePlugin } from '@bitclub.ai/opendesk-plugin-sdk';
+import { DemoChannel } from './demo-channel.mjs';
+
+export default definePlugin({
+  id: 'demo',
+  displayName: { en: 'Demo IM', zh: '示例渠道' },
+  capabilities: ['channel'],
+  setup(ctx) {
+    return ctx.channels.register(new DemoChannel());
+  }
+});
+~~~
+
+## Precautions
+
+- **Credentials Management**: Platform tokens, keys, and other sensitive credentials are stored in `ctx.dataDir`. OpenDesk does not read or store these credentials. It is important to avoid exposing credentials in `meta`, `capabilities`, or `ChannelAccount`.
+- **Multiple Accounts**: One channel instance can manage multiple accounts. For incoming messages, as well as operations like `setStatus` and `emit`, the `accountId` must be explicitly specified to avoid confusion regarding account identities. In operations like `setStatus`/`emit`, the account can be specified using a second parameter.
+- **Network requests.** Use `ctx.fetch` to inherit OpenDesk’s proxy settings. Set a request timeout and listen for the abort signal so that `stop` can end long polling cleanly.
+- **Duplicate and placeholder messages.** A platform may deliver a message more than once. Deduplicate inbound messages, for example by tracking seen message IDs. Filter out messages sent by the channel itself and temporary placeholders shown while a response is being generated.
+- **Media**: The incoming media is first downloaded to the local storage, and then the `path` parameter is used to specify the destination. If the download fails, a placeholder text can be provided (e.g., `[Image]`), thereby preventing pure media messages from being silently discarded.
+- **Status Reporting**: When the connection is established, interrupted, or authentication fails, it is necessary to use `ctx.setStatus` to update the account’s status. For authentication-related errors (such as 401 or expired tokens), it is recommended to stop attempting reconnection and instead report the error instead of continuing the process indefinitely.
+- **Interaction timeout**: Requests using `sendInteraction` include an `expiresAt` field. Channels should settle the requests on time (if there is no response from the user, the request should be considered canceled). Additionally, timeout events should be reported back via `dispatchInteraction`, thereby preventing OpenDesk from having pending requests that remain unresolved.
+- **Configuration ownership.** The channel reads `ctx.config` under `applications.channelmgr.<channelId>`. OpenDesk manages these settings. Direct users to the channel management UI to edit them.

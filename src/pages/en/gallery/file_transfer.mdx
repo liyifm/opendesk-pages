@@ -1,0 +1,35 @@
+---
+layout: ../../../layouts/SiteLayout.astro
+title: Find files remotely
+description: Request files from your computer through a messaging app.
+---
+
+import EnglishWalkthrough from '../../../components/EnglishWalkthrough.astro';
+
+<article class="content-page usecase-page">
+
+# Find files remotely
+
+> Need a file from your computer while traveling? Message OpenDesk through a Feishu bot or another supported channel to find and retrieve it.
+
+<EnglishWalkthrough name="find-files" title="Request and download a PDF through a messaging channel">
+  This demo uses a local test chat to request and download a sample PDF. To receive files on your phone, pair a messaging account such as Feishu.
+</EnglishWalkthrough>
+
+## Install a messaging plugin
+
+Configure a messaging plugin in OpenDesk so you can send requests from your phone.
+
+See the [CLI quick start](/en/docs/quickstart/cli/) for supported plugins. If this is your first messaging integration, follow the [Feishu bot setup guide](/en/channels/feishu/).
+
+## Request a file
+
+Start OpenDesk on your PC, cloud server, or another host with access to the files. Once the messaging channel is ready, send a request. For example, ask OpenDesk to:
+
+- Find a file by name or path and send it to you.
+- Summarize the files in a directory and send you a report.
+- Find related material based on your description.
+
+You can adapt these requests to the files and projects you work with.
+
+</article>

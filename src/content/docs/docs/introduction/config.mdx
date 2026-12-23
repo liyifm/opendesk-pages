@@ -9,15 +9,15 @@ description: ""
 
 ### 在配置向导中设置模型
 
-当你第一次安装完 OpenDesk 并打开桌面端应用后，你会看到一个配置向导界面（另外，如果你已经配置完成，但由于模型服务的改变或其他原因想要再次触发配置向导，请在设置页面中选择“设置向导”功能。
+首次启动 OpenDesk Desktop 0.4.3 时，设置向导会直接进入「模型配置」，接下来是「个性化」和「完成」。以后可以从「设置」里的「设置向导」重新打开。
 
-![配置向导](../../../../assets/images/introduction/config/wizard.png)
-
-直接选择不登陆账号（因为当前 OpenDesk 账号体系尚未完成建设）点击下一步。打开“配置您的模型服务页面”。
+![首次启动时的模型配置页面](../../../../assets/images/introduction/config/wizard.png)
 
 我们已经在 OpenDesk 中预置了国内外各大主流模型提供方的 API 协议和地址。以 DeepSeek 为例，你只要在模型提供方中点击下拉框选择深度求索，系统就会自动为你填充协议类型和 API 地址。你只需要自己在 [DeepSeek Platform](https://platform.deepseek.com/) 的官方网站上注册并获得 API Key 填充在下面，并填入你需要的模型名称即可（模型名称通常在你的模型服务商的套餐介绍页面可以获得）。
 
-![配置您的模型服务](../../../../assets/images/introduction/config/wizard2.png)
+下图以本地 Ollama 服务和 `qwen2.5:7b` 为例。
+
+![Ollama 模型配置](../../../../assets/images/introduction/config/wizard2.png)
 
 如果你发现你使用的API平台没有列入我们的预设，你可以到 [Issues](https://gitcode.com/openharmony-robot/OpenDesk/issues) 页面向我们反馈。但要注意，我们只会添加较有知名度的大模型服务商的官方页面，而不会添加各种中转商服务。
 

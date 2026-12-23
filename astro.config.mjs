@@ -1,3 +1,4 @@
+import { copyFile } from 'node:fs/promises';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import starlight from '@astrojs/starlight';
@@ -31,7 +32,9 @@ const devDocMoves = [
   ['plugins/development/debug-publish', 'dev/plugins/debug-publish'],
 ];
 const redirects = Object.fromEntries(
-  devDocMoves.map(([from, to]) => [`/docs/${from}/`, `/docs/${to}/`]),
+  devDocMoves.flatMap(([from, to]) => ['', '/en'].map((prefix) => [
+    `${prefix}/docs/${from}/`, `${prefix}/docs/${to}/`,
+  ])),
 );
 
 export default defineConfig({
@@ -54,6 +57,16 @@ export default defineConfig({
   },
   redirects,
   integrations: [
+    {
+      name: 'localized-404',
+      hooks: {
+        // Cloudflare Pages looks for the nearest 404.html for an unmatched path.
+        'astro:build:done': ({ dir }) => copyFile(
+          new URL('en/404/index.html', dir),
+          new URL('en/404.html', dir),
+        ),
+      },
+    },
     starlight({
       title: 'OpenDesk',
       description: 'Personal AI operator for desktop workflows.',
@@ -62,11 +75,16 @@ export default defineConfig({
         src: './src/assets/images/cli-logo.png',
         alt: 'OpenDesk',
       },
+      locales: { root: { label: '简体中文', lang: 'zh-CN' }, en: { label: 'English' } },
+      defaultLocale: 'root',
+      routeMiddleware: './src/lib/docs-middleware.ts',
       pagefind: true,
       // Site-level fallback is provided by src/pages/404.astro, which builds to dist/404.html.
       disable404Route: true,
       customCss: ['./src/styles/starlight.css', './src/styles/header.css', './src/styles/scrollbars.css'],
       components: {
+        LanguageSelect: './src/components/header/DocsLanguage.astro',
+        FallbackContentNotice: './src/components/starlight/FallbackContentNotice.astro',
         Head: './src/components/starlight/Head.astro',
         Header: './src/components/starlight/Header.astro',
         Footer: './src/components/starlight/Footer.astro',

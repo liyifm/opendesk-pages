@@ -50,4 +50,6 @@ summary: "编辑器从 Monaco 迁移至 Ace、华为云模型支持、个人中�
 
 注: 鸿蒙安装包需要自己通过 [Deveco Studio](http://developer.huawei.com/consumer/cn/deveco-studio/) 或 [Auto-installer](https://github.com/likuai2010/auto-installer/) 手动签名后安装。
 
-![telemetry](../../assets/images/profile/telemetry.png)
+![个人中心用量统计](../../assets/images/profile/telemetry.png)
+
+*此功能在本期夜间构建中引入。配图取自 Desktop 0.4.3，展示示例任务的统计数据。*

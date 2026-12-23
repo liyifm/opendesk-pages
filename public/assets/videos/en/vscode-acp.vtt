@@ -1,0 +1,21 @@
+WEBVTT
+
+00:00:00.080 --> 00:00:04.900
+In the ACP Client panel in VS
+Code, connect to OpenDesk.
+
+00:00:05.080 --> 00:00:07.900
+Check the workspace path at
+the top of the chat.
+
+00:00:08.080 --> 00:00:12.900
+Ask OpenDesk to inspect the project
+files and identify the framework.
+
+00:00:13.080 --> 00:00:17.900
+Send the request. The chat shows two
+file reads and a terminal command.
+
+00:00:18.080 --> 00:00:23.900
+OpenDesk identifies the project as
+OpenDesk Pages and the framework as Astro.

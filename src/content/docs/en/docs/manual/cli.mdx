@@ -1,0 +1,919 @@
+---
+navGroup: User manuals
+sidebar:
+  order: 22
+title: CLI manual
+description: "Complete instructions for using OpenDesk CLI"
+---
+
+Use OpenDesk CLI to chat with the agent, manage tasks, and work with files directly in your terminal.
+
+## Table of Contents
+
+- [Quick start](#quick-start)
+- [Command-line arguments](#1-command-line-arguments)
+- [Interactive TUI](#2-interactive-tui)
+- [Slash commands](#3-slash-commands)
+- [Keyboard shortcuts](#4-keyboard-shortcuts)
+- [Tasks and sessions](#5-tasks-and-sessions)
+- [Advanced features](#6-advanced-features)
+- [Quick reference](#7-quick-reference)
+- [Troubleshooting](#troubleshooting)
+
+---
+
+## Quick start
+
+If you haven’t installed OpenDesk yet, please refer to the [Quick Start Guide](/en/docs/quickstart/cli/) to learn how to install, configure, and run it for the first time.
+
+> 💡 **Tip**: You can change most settings by asking OpenDesk. For example, try “Set up a search engine for me.”
+
+### It takes only 30 seconds to get started.
+
+```bash
+# Launch OpenDesk in the current directory.
+opendesk
+
+# Specify the workspace
+opendesk /path/to/your/project
+
+# Using a specific model
+opendesk --model gpt-4
+```
+
+After the process is initiated, you will see an interactive TUI interface. You can start a conversation simply by entering natural language instructions.
+
+### Two modes of use
+
+| Mode | commands | Applicable scenarios | Characteristics |
+|------|------|----------|------|
+| **Interactive Mode** | `opendesk` | Daily development, debugging, and learning. | Real-time conversations and visual outputs |
+| **Single Execution** | `opendesk -c "Task"` | Fast tasks, automated by scripts | Automatically exits after execution. |
+
+### The first conversation
+
+Once OpenDesk starts, try one of these prompts:
+
+```
+# Let AI summarize today’s news.
+Find and summarize today’s AI news.
+
+# Let AI help you write code.
+Write a Python script that reads a CSV file.
+```
+
+---
+
+## Detailed instructions for various functions
+
+Below is an explanation of the main scenarios in which CLI can be used.
+
+---
+
+### 1. Command-line arguments
+
+#### Basic command format
+
+```bash
+opendesk [workspace] [options]
+```
+
+**Positional argument**
+
+| Parameters | Description | Default value | Example |
+|------|------|--------|------|
+| `workspace` | Workspace directory path | Current directory: `.` | `opendesk /path/to/project` |
+
+#### Quick access to key options
+
+##### Models and executions
+
+| Options | Description | Example |
+|------|------|------|
+| `--model <alias>` | Specifies the alias of the model to be used. | `opendesk --model gpt-4` |
+| `-c, --command <cmd>` | Exit after executing the command (Single Mode) | `opendesk -c "Writing README"` |
+| `--headless` | Headless mode (requires use with `-c`) | `opendesk --headless -c "Analyze the code"` |
+
+##### Output and Export
+
+| Options | Description | Example |
+|------|------|------|
+| `--export-html <path>` | Export as HTML | `opendesk -c "Task" --export-html result.html` |
+| `--export-json <path>` | Export as JSON format | `opendesk -c "Task" --export-json result.json` |
+| `--dump-log <path>` | Logging to files | `opendesk -c "Task" --dump-log debug.log` |
+
+#### List of Subcommands
+
+##### Plugin management
+
+```bash
+opendesk plugins install <spec>     # Install the plugin
+opendesk plugins uninstall <id>     # Uninstall the plugin
+opendesk plugins list               # List the installed plugins
+opendesk plugins enable <id>        # Enable the plugin
+opendesk plugins disable <id>       # Disabling the plugin
+opendesk plugins reset-openclaw-shim  # Reset the OpenClaw compatibility layer for debugging.
+```
+
+##### Tool Management
+
+```bash
+opendesk tools list                 # List all the tools available.
+opendesk tools info <name>          # View tool details
+opendesk tools call <name> [args]   # Directly invoke the tool
+```
+
+##### Skill management
+
+```bash
+opendesk skill install <source>       # Installing skills
+opendesk skill uninstall <skillName>  # Uninstall the skill
+opendesk skill list                   # List the installed skills
+```
+
+##### Message Channels
+
+```bash
+opendesk channels list              # List of installed message plugins
+opendesk channels info              # Load and check all enabled message plugins
+```
+
+#### Practical examples
+
+**Scenario 1: Daily Development Operations**
+
+```bash
+# Enter interactive mode and start the conversation.
+opendesk
+
+# Exit after executing a single command.
+opendesk -c "Summarize today’s work"
+
+# Using a specific model
+opendesk --model claude-3-opus
+```
+
+**Scenario 2: Automated Scripts**
+
+```bash
+# Used in CI/CD: Code review and result export.
+opendesk -c "Review the code" --export-json review.json
+```
+
+---
+
+### 2. Interactive TUI
+
+#### Interface layout
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│  🎯 OpenDesk Banner (workspace path)                             │
+├──────────────────────────────────────────────────────────────┤
+│  📋 Task view                                               │
+│     - Messages                                                │
+│     - AI responses                                                 │
+├──────────────────────────────────────────────────────────────┤
+│  📝 To-do list                                               │
+├──────────────────────────────────────────────────────────────┤
+│  🔍 Input area                                                   │
+├──────────────────────────────────────────────────────────────┤
+│  📂 Log panel (optional)                                            │
+├──────────────────────────────────────────────────────────────┤
+│  📊 Status bar: model | Tokens | Elapsed time                            │
+├──────────────────────────────────────────────────────────────┤
+│  📡 Dashboard: channel status | Notifications | ...                            │
+└──────────────────────────────────────────────────────────────┘
+```
+
+#### Status bar information
+
+The status bar displays key information in real time:
+
+- **Model Name** — The model being used currently
+- ** Context Length ** – The maximum number of tokens that the model can handle.
+- **Token Statistics** – Tokens consumed during the current session (input/output)
+- **Execution time** – The duration of the current task.
+
+#### Input Area Functions
+
+| Functions | Description |
+|------|------|
+| **Natural Language Input** | Enter the problem or task description directly. |
+| **Slash commands** | Special commands starting with `/` (e.g., `/help`) |
+| **Message Queuing** | Entering multiple messages consecutively will cause them to be processed in order. |
+| **Auto-completion** | Automatically displays commands, file paths, and parameters during input. |
+| **Import a QuickPass** | Paste an exported QuickPass string to apply its settings. |
+
+---
+
+### 3. Slash commands
+
+Entering `/` in the input field allows you to view all available commands.
+
+####  Common Command Reference Table
+
+| commands | Description | Shortcut keys | Most commonly used |
+|------|------|--------|--------|
+| `/new [Message]` | Create a new task. | `Ctrl+N` | ⭐ |
+| `/switch` | Switching tasks | `Ctrl+L` | ⭐ |
+| `/help` | Display help information. | - | ⭐ |
+| `/exit` | Exit the program | - | ⭐ |
+| `/stop` | Stop the current task. | - | ⭐ |
+| `/clear` | Clearing history | - | |
+| `/compact` | Compressed Context | - | ⭐ |
+
+####  Task management commands
+
+| commands | Description | Usage scenarios |
+|------|------|----------|
+| `/rename <new_name>` | Rename the task | Make important tasks easier to find. |
+| `/fork` | Creating a new session by copying an existing one. | Explore from a new perspective |
+| `/undo [N]` | Roll back the last N messages. | Revoke incorrect inputs |
+| `/redo [N]` | Restore messages reverted by `/undo`. | Restore the previous content. |
+| `/bookmark add` | Bookmark the current task. | Make important tasks easier to find. |
+| `/bookmark list` | List of bookmarks | View tasks with markers |
+| `/cancel` | Clear the message queue. | Cancel messages that are waiting to be processed. |
+
+#### Import/Export Commands
+
+| commands | Description | Example |
+|------|------|------|
+| `/export html [file name]` | Export as HTML | `/export html conversation.html` |
+| `/export json <file_name>` | Export as JSON format | `/export json data.json` |
+| `/export skill <Skill Name> <Path.zip>` | Exporting skills as a zip file | `/export skill coding-tutor skill.zip` |
+| `/import task [file name]` | Import tasks from JSON format | `/import task saved-task.json` |
+
+#### System configuration commands
+
+| commands | Description | Usage scenarios |
+|------|------|----------|
+| `/config` | Open the system settings panel. | Configure models, service providers, plugins, etc. |
+| `/upgrade` | Check for updates and upgrade OpenDesk. | Install a newer OpenDesk release. |
+| `/dashboard` | Open the full-screen dashboard. | View detailed statistical information |
+| `/dashboard bar` | Switch the display in the bottom status bar | Show/Hide Status Bar |
+| `/notification` | Open the notification center. | View all notifications. |
+| `/manual` | Open the user manual. | View the full document. |
+
+#### Memory and Context
+
+| commands | Description | Usage scenarios |
+|------|------|----------|
+| `/memory add [prompt]` | Extract and save memories | Remember important information carefully. |
+| `/memory search <search term>` | Search for memories and inject them into the system. | Citing historical information |
+| `/memory list` | List all memories that exist | Viewing saved memories |
+| `/memory forget <description>` | Delete the matching memories. | Eliminate unnecessary memories |
+| `/btw <Question>` | Quick Questions (No Context) | Ask independent questions. |
+
+####  Debugging and Logs
+
+| commands | Description | Usage scenarios |
+|------|------|----------|
+| `/debug log on` | Enable debugging logs | When troubleshooting issues, check the detailed logs. |
+| `/debug log off` | Disable debugging logs | Turn off debug logging after troubleshooting. |
+| `/debug taskid` | Displays the current task ID. | When it is necessary to refer to the task ID, please check here. |
+| `/log off` | Hide the Log Panel | Turn off debug logging after troubleshooting. |
+| `/log last` | Display the last 10 logs. | Quickly view the latest log outputs. |
+| `/log all` | Display all logs. | View the complete debugging information. |
+
+---
+
+### 4. Keyboard shortcuts
+
+#### Global shortcut keys
+
+| Shortcut keys | Functions | Description |
+|--------|------|------|
+| `Ctrl+N` | Create a new task. | Let’s start a new conversation. |
+| `Ctrl+L` | Switching tasks | Switching between multiple tasks |
+| `Ctrl+C` | Cancel/Exit | Cancel the current input or exit the program. |
+| `Esc` | Close the pop-up window. | Close the currently open panel/bubble. |
+
+#### Message input shortcuts
+
+| Shortcut keys | Functions | Description |
+|--------|------|------|
+| `Enter` | Sending messages | Send the current input. |
+| `Ctrl+Enter` | Move to the next line | Enter a new line when necessary. |
+| `Tab` | Automatic completion | Complete the command or path. |
+| `↑` / `↓` | Historical browsing | View the content that was entered previously. |
+| `Backspace` | Delete characters | |
+| `Ctrl+Backspace` | Delete to the beginning of the word | Delete words quickly |
+| `Ctrl+Up` | Scroll upward | Scroll through the inline panel content. |
+| `Ctrl+Down` | Scroll down | Scroll through the inline panel content. |
+
+---
+
+### 5. Tasks and sessions
+
+#### Task status
+
+| Status | Description | Interface prompts |
+|------|------|----------|
+| `idle` ⏸️ | Idle, waiting for input | The input field can be used to enter information. |
+| `running` ⚡ | In operation, processing requests is underway. | Display progress animation. |
+| `completed` ✅ | Completed | The task has been marked as completed. |
+| `error` ❌ | There is an error | Display error messages |
+
+#### Message Queue Mechanism
+
+While AI is processing the messages, the newly entered messages will be placed in the queue and processed one by one.
+
+**Queue Management**:
+- Use `/cancel` to clear all messages in the queue.
+- Queue messages will be executed automatically after the current task is completed.
+
+#### Contextual compression
+
+When the conversation becomes too long and approaches the maximum number of tokens, use the `/compact` command to compress the context.
+
+**Two methods of compression**:
+
+| Types | Description | Applicable scenarios |
+|------|------|----------|
+| **Mini-compression** | Fast compression, preserving key information | Lightweight compression for everyday use. |
+| **Full compression** | Generating session memory summaries | Long conversations, with deep compression applied. |
+
+> ⚠️ **Note**: The system will automatically remind you to compress data when the memory capacity is approaching its limit.
+
+---
+
+### 6. Advanced Features
+
+#### Headless Mode
+
+**Applicable scenarios**: CI/CD, automated scripts, batch processing operations.
+
+**Output Format**:
+- [User] — Your input (in cyan color)
+- [Assistant] — AI Response (Green Color)
+- [Thinking] — Reasoning process (in gray)
+- [Tool Invocation] — Tool invocation card
+- `[Error]` – Error message (in red color)
+
+**Example of execution statistics output**
+
+```
+────────────────────────────────────────────────────────────
+Task complete
+  Elapsed time: 1m 23.5s
+  Tokens used: 12500 (prompt: 3200, completion: 9300)
+────────────────────────────────────────────────────────────
+```
+
+> ⚠️ **Permission handling instructions**: In headless mode, all permission requests are automatically denied, and warning logs are generated accordingly.
+
+**Example:**
+
+```bash
+# Simple tasks
+opendesk -c "Write Hello World in Go" --headless
+
+# With export capability
+opendesk -c "Analyze this log file" --export-html analysis.html --headless
+
+# CI/CD Integration
+opendesk /path/to/project -c "Review the code" --model gpt-4 --export-json result.json --headless
+```
+
+#### Plugin system
+
+OpenDesk is compatible with the plugin architecture of OpenClaw, supporting runtime installation and enabling/disabling third-party plugins.
+
+```bash
+# Install the plugin (npm package name, path, or .tgz file URL)
+opendesk plugins install <spec>
+
+# Uninstall the plugin
+opendesk plugins uninstall <plugin-id>
+
+# List the plugins
+opendesk plugins list
+
+# Enable the plugin
+opendesk plugins enable <plugin-id>
+
+# Disabling the plugin
+opendesk plugins disable <plugin-id>
+```
+
+OpenDesk fixes the enabled state of built-in plugins marked `system: true`. It rejects attempts to change their state with `enable` or `disable`. The `plugins list` command identifies them as system plugins.
+
+**Output Example**
+
+```
+Installed plugins:
+  my-plugin (npm:@example/my-plugin) [✓ enabled] installed: 2024-01-15
+  another-plugin (path:./plugins/another) [✗ disabled] installed: 2024-01-10
+```
+
+#### Tool Management
+
+**List of tools**
+
+```bash
+opendesk tools list
+```
+
+Output example:
+
+```
+[filesystem]
+  read_file    - Read file contents
+  write_file   - Write file contents
+  list_dir     - List directory contents
+
+[search]
+  web_search   - Web search
+  bing_search  - Bing search
+```
+
+**View tool details**
+
+```bash
+opendesk tools info <tool-name>
+```
+
+**Directly invoke the tool**
+
+```bash
+# No parameters required for invocation
+opendesk tools call list_dir
+
+# Calling with parameters
+opendesk tools call read_file '{"path": "./README.md"}'
+```
+
+#### Memory system
+
+OpenDesk supports long-term memory, and there are two types of such memory:
+
+| Types | Range | Usage scenarios |
+|------|------|----------|
+| **Global Memory** | Shared across all workspaces | User preferences, general knowledge |
+| **Workspace memory** | Only for the current workspace | Project information and specific configurations |
+
+**Memory command examples**
+
+```bash
+# Automatically extract memories from the conversation
+/memory add
+
+# Prompted extraction
+/memory add Remember that I prefer TypeScript
+
+# Search and inject memories
+/memory search my project configuration
+
+# View all memories
+/memory list
+
+# Deleting memories
+/memory forget Python projects
+```
+
+AI will automatically determine whether each memory should be saved in the global storage or the workspace.
+
+#### File scanning configuration
+
+Enable AI to quickly locate files through semantic search.
+
+**Configuration steps**:
+1. Enter `/config` to open the settings page.
+2. Select **File Scan Configuration**.
+3. Add directories to be scanned ( `~` characters are supported for expansion).
+
+**Function:**
+- 🔍 File Name Semantic Search – “Finding files related to configurations”
+- 📄 Semantic Search in File Content — “Search for files containing xxx”
+- ⚡ Incremental scanning – Only scans files that have been added or modified.
+
+> 💡 **Prerequisites**: A vector embedding model must be configured (added in the model provider settings).
+
+#### Skill system
+
+OpenDesk is compatible with the standards set by Anthropic Agent Skills. It supports installation from multiple sources.
+
+Ask OpenDesk to install it.
+
+```
+Install the xxx skill
+```
+
+**Exported Skills**:
+
+```bash
+/export skill <skill-name> <path.zip>
+```
+
+After installation, the skill will be automatically registered as a tool.
+
+#### Message Channels
+
+Keep AI online 24/7, supporting various channels.
+
+**Supported Channels**:
+- 🏢 Corporate Office: Feishu
+- 💬 Daily communication: Weixin
+
+**CLI Management**:
+
+```bash
+opendesk channels list    # List the channels
+opendesk channels info    # Check the status.
+```
+
+#### MCP Server
+
+Installing the third-party MCP Server in just one step:
+
+```
+Install the xxx MCP server
+```
+
+OpenDesk will automatically search for, configure, and install the necessary components.
+
+#### Configuring import/export functions
+
+**Export settings as a QuickPass**
+
+```bash
+/quickpass config base  # Basic configuration
+/quickpass config all   # All configurations
+```
+
+Example export (contents omitted):
+
+```text
+[[OpenDesk basic configuration -- <CONFIGURATION OMITTED>]]
+```
+
+To import the configuration, paste the entire QuickPass export into the CLI input field and press **Enter**.
+
+#### Upgrades and updates
+
+**Upgrade in TUI:**
+
+```bash
+/upgrade
+```
+
+You can choose between the stable version or the nightly build.
+
+---
+
+#### Quick reference to applied skills
+
+OpenDesk expands its functionality through skills. Below are the most commonly used categories of skills for quick reference.
+
+####  Email Management (Mailbox)
+
+**Skill Name**: `manage-mailbox` + `operate-mailbox`
+
+**Function:** Configuration of email accounts and management of email sending and receiving.
+
+##### Email Account Configuration (manage-mailbox)
+
+**Usage Instructions**:
+
+```
+Add my email account
+List my configured email accounts
+Switch to another email account
+Remove an email account
+Check email sync status
+```
+
+##### Email operations (operate-mailbox)
+
+**Usage Instructions**:
+
+```
+Show my ten latest emails
+Find email from xxx
+Read an email
+Send an email to xxx
+Reply to an email
+Mark an email as read or unread
+Star or delete an email
+```
+
+**Notes:**
+- After configuring the email account, you need to create a new session to use it (`/new` or `Ctrl+N`).
+- When adding an account, OpenDesk checks both the incoming and outgoing mail connections.
+- Some email addresses require an authorization code instead of a login password.
+
+#### File scanning status (fs-status)
+
+**Command**: `/fs-status`
+
+**Function:** View the status and statistics of the file scanner.
+
+**Usage Instructions**:
+
+```
+/fs-status
+```
+
+**Output Content**:
+- Scanner state (initial scan or incremental scan)
+- File counts for the scanned directories
+- Time of the most recent full scan
+- Number of Files Pending Processing
+
+**Applicable scenarios**:
+- Confirm whether the file has been indexed.
+- Check whether semantic search is available.
+- Check the progress and status of the scanning process.
+
+#### Global Task Management (manage-global-todos)
+
+**Skill Name**: `manage-global-todos`
+
+**Function**: Manage to-do items that persist across OpenDesk tasks.
+
+**Three triggering methods are supported:**
+
+| Trigger type | Description | Example |
+|---------|------|------|
+| **Scheduled Triggering** | Run once at a specified time. | “Please remind me to attend the meeting at 9 a.m. tomorrow.” |
+| **Periodic Trigger** | Crontab-style periodic executions | “Please remind me to write a daily report every morning during working days.” |
+| **Event triggered** | Run the to-do when an application event occurs. | “Receive notifications when new emails arrive” |
+
+**Usage Instructions**:
+
+```
+Add a to-do item
+Remind me to check email tomorrow
+Remind me to write my weekly report every Monday morning
+Show my to-do list
+Mark an item as complete
+Delete a to-do item
+```
+
+#### Managing Message Channels (manage-channels)
+
+**Skill Name**: `manage-channels`
+
+**Function**: Managing access to third-party messaging channels (Weixin, Feishu, etc.)
+
+**Supported Channels**:
+- 🏢 Feishu
+- 💬 Weixin
+
+**Usage Instructions**:
+
+```
+Sign in to Feishu
+Sign in to Weixin
+Check channel connection status
+Configure a Feishu bot
+Show pending user pairing requests
+Approve a user’s pairing request
+```
+
+**Typical applications**:
+- Keep AI online 24/7
+- Chat with OpenDesk through Feishu or Weixin.
+- Team collaboration and notification delivery
+
+#### Knowledge base management
+
+**Skill Name**: `manage-knowledgebase` + `operate-knowledgebase`
+
+**Function:** Configuration and retrieval of knowledge bases.
+
+##### Knowledge base configuration (manage-knowledgebase).
+
+**Usage Instructions**:
+
+```
+Configure a Zhipu AI knowledge base
+List knowledge base providers
+Create a knowledge base
+Delete a knowledge base
+```
+
+##### Operating the knowledge base functions (operate-knowledgebase).
+
+**Usage Instructions**:
+
+```
+List knowledge bases
+Find relevant material in the knowledge base
+Answer using the knowledge base
+Add files to the knowledge base
+```
+
+#### Skill management
+
+**Skill Name**: `manage-skills`
+
+**Function:** Installation and management of skills.
+
+**Usage Instructions**:
+
+```
+Add a skill from a local directory
+Download and install a skill from a URL
+Install a skill from a GitHub repository
+List installed skills
+Remove a skill
+Refresh the skill list
+```
+
+**CLI Commands**:
+
+```bash
+opendesk skill install <source>
+opendesk skill list
+opendesk skill uninstall <skillName>
+```
+
+#### MCP Server Management (manage-mcp)
+
+**Skill Name**: `manage-mcp`
+
+**Function:** Installation and management of MCP Servers
+
+**Usage Instructions**:
+
+```
+Install an MCP server
+List installed MCP servers
+Enable or disable an MCP server
+Uninstall an MCP server
+```
+
+**Search Platform**:
+- mcpservers.org
+- mcp.so
+
+#### Search Tool Configuration (manage-search-tools)
+
+**Skill Name**: `manage-search-tools`
+
+**Function**: Search engine configuration
+
+**Supported Engines**:
+- Web search engines: DuckDuckGo, Bing, Tavily, Brave, Bocha, Exa
+- Academic Search: arXiv
+
+**Usage Instructions**:
+
+```
+Configure Tavily search
+Set the default search engine
+Enable or disable search tools
+```
+
+#### Device management (manage-devices)
+
+**Skill Name**: `manage-devices`
+
+**Function:** Manages devices connected via the OpenClaw Node protocol.
+
+**Usage Instructions**:
+
+```
+Check the device gateway status
+List online devices
+Show paired devices
+Approve a device pairing request
+Send a remote command to a device, such as taking a photo
+```
+
+**Typical applications**:
+- Remote control of iOS/Android devices
+- The device’s camera can take photos, and the screen can be recorded.
+- Canvas navigation and screenshotting
+
+---
+
+### 7. Quick reference
+
+#### Quick reference to CLI parameters
+
+```bash
+opendesk [options]
+
+# Workspace options
+  --workspace <path>     Workspace directory (default: current directory)
+
+# Common options
+--model <alias>        # Specify the model
+-c, --command <cmd>    # Execute the command
+--export-html <path>   # Exporting HTML files
+--export-json <path>   # Export as JSON format
+--dump-log <path>      # Log files
+--headless             # Headless Mode
+-v, --version          # version
+
+# Subcommands
+plugins install|uninstall|list|enable|disable|reset-openclaw-shim
+tools list|info|call
+channels list|info
+```
+
+#### Quick shortcut reference
+
+| Shortcut keys | Functions |
+|--------|------|
+| `Ctrl+N` | Create a new task. |
+| `Ctrl+L` | Switching tasks |
+| `Ctrl+C` | Cancel/Exit |
+| `Shift+Tab` | Switch mode |
+| `Esc` | Close the pop-up window. |
+| `Tab` | Command completion |
+| `Enter` | Sending messages |
+| `↑` `↓` | Browse History |
+
+#### Quick reference to slash commands
+
+**Most commonly used:**
+- `/new` – Create a new task.
+- `/switch` – Switches between tasks.
+- `/stop` — Stop the task
+- `/compact` – Compresses the context.
+- `/config` – Open the settings page
+
+**Task Management**:
+- `/undo` `/redo` – Undo/Redo operations
+- `/fork` – Copies the session.
+- `/bookmark` – Bookmark management
+
+**Export/Import**:
+- `/export` `/import` – Export/Import tasks
+
+**System:**
+- `/memory` – Memory management
+- `/upgrade` – Used to upgrade the program.
+- `/dashboard` — Open the dashboard.
+- `/notification` — Open the notification center
+- `/manual` – Open the user manual.
+
+---
+
+### Troubleshooting
+
+#### Configuration issues
+
+Q: When starting the system for the first time, the message “Model not configured” is displayed.
+
+**Solutions**:
+1. Enter `/config`.
+2. Model Service Provider Configuration → Add Service Providers
+3. Model Configuration → Add Model
+4. Default Model Configuration → Set as Default
+
+Q: Where is the configuration stored?
+
+Location of configuration file:
+- macOS/Linux: `~/.opendesk/setting.json`
+- Windows: `%APPDATA%/opendesk/setting.json`
+
+#### Running issues
+
+Q: What happens when the command is executed? There is no response from the system.
+
+Troubleshooting steps:
+1. Wait for AI to complete processing (check the status bar).
+2. Use `/stop` to stop the process, then try again.
+3. Checking network connections
+4. Enable debugging logs: `/debug log on`
+
+**Q: Unable to install the plugin?**
+
+Check items:
+- Is the npm source accessible?
+- Is the plugin package name correct?
+- Do I have permission to write?
+
+#### File-related issues
+
+Q: What should I do if the file export fails?
+
+Check items:
+- Check whether the specified path exists.
+- Do I have permission to write?
+- Is there enough disk space available?
+
+#### Issues related to usage
+
+Q: How can I exit the OpenDesk CLI?
+
+- Enter the `/exit` command.
+
+Q: Can multiple CLI instances be running simultaneously?
+
+Yes, but it is recommended to run the process in different working directory to avoid configuration conflicts.
+
+---
+
+<div align="center">
+
+**Let AI be your most effective assistant.**
+
+Encountering problems? Just mention it on OpenDesk: “I’m facing the xxx issue.”
+
+</div>

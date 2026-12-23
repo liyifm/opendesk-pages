@@ -1,0 +1,192 @@
+---
+navGroup: Plugin development
+sidebar:
+  order: 59
+title: Debug and publish plugins
+description: "Plugin Configuration, Built-in Plugins, Installation and Development Directory, Pre-installation Validation, Runtime Diagnosis, and Release Check"
+---
+
+This chapter merges the configuration of plugins, built-in plugins, installation and development directories, as well as validation, debugging, and release-related content.
+
+## Plugin Configuration
+
+The plugin configuration saved by users can be read through `ctx.options`. The SDK version can directly reuse the Zod exported by the SDK:
+
+~~~js
+import { definePlugin, tool } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+  id: 'configured-plugin',
+  capabilities: [],
+  configSchema: tool.schema.object({
+    endpoint: tool.schema.url(),
+    timeoutMs: tool.schema.number().int().positive().default(10000)
+  }),
+  setup(ctx) {
+    console.info(ctx.options.endpoint, ctx.options.timeoutMs);
+  }
+});
+~~~
+
+No SDK version is needed and you can directly depend on and import Zod 4:
+
+~~~js
+import { z } from 'zod';
+
+export default {
+  id: 'configured-plugin',
+  capabilities: [],
+  configSchema: z.object({
+    endpoint: z.url(),
+    timeoutMs: z.number().int().positive().default(10000)
+  }),
+  setup(ctx) {
+    console.info(ctx.options.endpoint, ctx.options.timeoutMs);
+  }
+};
+~~~
+
+`configSchema` parsing failure will prevent the plugin from entering `setup`. Do not save long-term secrets that cannot be safely persisted in plaintext to the options.
+
+## Built-in plugin
+
+OpenDesk can maintain the source code of built-in plugins to be released with the application in the repository’s [`resources/plugins`](https://gitcode.com/openharmony-robot/OpenDesk/tree/main/resources/plugins). Each first-level subdirectory is an independent plugin and must contain `opendesk.plugin.json` and the main entry declared therein.
+
+~~~text
+resources/plugins/
+└── builtin-review/
+    ├── opendesk.plugin.json
+    ├── index.mjs
+    └── helper.mjs
+~~~
+
+When running `npm run build:plugins`, `npm run build`, or `npm run build-cli`, OpenDesk will copy each built-in plugin to the read-only runtime directory.
+
+~~~text
+dist/plugins/
+└── builtin-review/
+    ├── opendesk.plugin.json
+    └── index.mjs
+~~~
+
+A built-in plugin must have a runnable `.js`, `.mjs`, or `.cjs` entry point. The build copies the plugin directory. It does not compile TypeScript or run separate builds for bundled skills or MCP servers.
+
+When packaging with Electron, `dist/plugins` will be copied as read-only resources to `process.resourcesPath/plugins`; the standalone CLI/TUI reads the same outputs from the `dist/plugins` adjacent to the executable file. The development environment also loads `dist/plugins`, so rebuilding the plugin or restarting the development command is required after modifying the source code of built-in plugins.
+
+Plugins listed with the source `builtin` in `pluginmgr` are enabled by default and cannot be uninstalled. The start/stop, permissions, and options of ordinary built-in plugins are written as user policies in the `pluginmgr` registry and do not modify the built-in plugin files. Built-in plugins declared with `system: true` in the manifest have their start/stop fixed by the manifest (see the "system and enabled" section in the [Plugin Structure Overview](/en/docs/dev/plugins/)); the Plugin Center, `opendesk plugins enable/disable`, and the Agent's `setPluginEnabled` tool cannot modify them. Built-in plugin `id` has the highest priority; plugins with the same `id` in the user directory, managed installation, or external paths will not override the built-in plugin.
+
+## Installation and Development Directory
+
+The OpenDesk global plugin directory is at the same level as the configuration file:
+
+- Windows：`%APPDATA%\opendesk\plugins`
+- Linux and macOS: `~/.opendesk/plugins`
+- When using `--config-directory <dir>` or `OPENDESK_CONFIG_DIRECTORY`: specify the `plugins` in the config directory
+
+There are two common approaches during the development phase:
+
+1. Place the plugin directory in the global `plugins` folder, restart or reload the plugin.
+2. Add the development directory to the `applications.pluginmgr.externalPaths` in OpenDesk configuration to avoid copying the source code.
+
+~~~json
+{
+  "applications": {
+    "pluginmgr": {
+      "externalPaths": ["D:/projects/my-plugin"]
+    }
+  }
+}
+~~~
+
+Relative to `externalPaths`, these are based on the OpenDesk configuration directory.
+
+When starting the TUI, you can also temporarily specify an additional plugin collection directory:
+
+~~~bash
+opendesk --plugins-directory ./plugins
+~~~
+
+OpenDesk will scan the first-level subdirectories and single-file plugins in `.js`, `.mjs`, and `.cjs` formats within this directory and register them before TUI startup. Relative paths are based on the current workspace directory; this parameter only affects the current process and does not modify the global plugin directory or `setting.json`.
+
+### Official Installation
+
+Support local directories, ZIP, TGZ, HTTP/HTTPS URLs, and npm spec:
+
+~~~bash
+opendesk plugins install ./my-plugin
+opendesk plugins install ./my-plugin.zip
+opendesk plugins install ./my-plugin.tgz
+opendesk plugins install https://example.com/my-plugin.zip
+opendesk plugins install my-opendesk-plugin@latest
+~~~
+
+ZIP and TGZ are at the same level of plugin archive formats. The archive root directory can directly be the plugin content or a single top-level directory containing the plugin content. When declaring `dependencies` or `peerDependencies`, the installer prepares runtime dependencies; the installation process ignores `devDependencies`, `optionalDependencies`, and npm scripts. All npm installation paths are passed with `--omit=dev`, `--no-optional`, and `--ignore-scripts`, ensuring that development dependencies and optional dependencies are not installed, and npm lifecycle scripts for plugins and dependencies are not run.
+
+If you change the source of a plugin installed through OpenDesk, reinstall it from the same source to update the managed copy. The uninstall command works only for managed installations. For a manually added plugin, remove it from `plugins/`. For an external plugin, remove its path from `externalPaths`.
+
+### Common CLI Commands
+
+Other commonly used commands besides `install`:
+
+~~~bash
+opendesk plugins list
+opendesk plugins status
+opendesk plugins enable <plugin-id>
+opendesk plugins disable <plugin-id>
+opendesk plugins uninstall <plugin-id>
+opendesk plugins reload
+opendesk plugins commands
+opendesk plugins tools
+opendesk plugins config review-helper '{"strict":true}'
+opendesk plugins permissions review-helper
+opendesk plugins grant review-helper skill mcp
+opendesk plugins revoke review-helper mcp
+opendesk plugins verify review-helper
+opendesk plugins doctor
+~~~
+
+The `status`, `reload`, `verify`, and `doctor` commands support `--json` for machine-readable output.
+
+In the GUI, plugins are installed and managed through the "Plugin Center" application; in TUI, they are viewed, reloaded, started, stopped, and uninstalled via "Settings → Plugin Center." The `opendesk plugins` CLI, GUI, TUI, headless CLI, and serve modes share the same `pluginmgr` registry and plugin host.
+
+The `pluginmgr` Application provides the `manage-plugins` Skill to the Agent, which includes `listPlugins`, `getPluginDetails`, `installPlugin`, `uninstallPlugin`, `setPluginEnabled`, and `reloadPlugins` tools. Plugin lists and details are read with default permissions; installations, uninstallations, enabling/disabling, and reloads require user confirmation through `plugin` permission resource requests. Agent installations still follow the aforementioned OpenDesk plugin validation, OpenDesk-managed directory, and `--ignore-scripts` rules.
+
+## Verification, Debugging, and Release
+
+### Pre-installation Verification
+
+Run the following when depending on the SDK:
+
+~~~bash
+npx opendesk-plugin-sdk validate ./my-plugin
+~~~
+
+When no SDK is available, at least check:
+
+- The manifest `id` should match the entry `id`.
+- `entry`, Skill, and MCP paths exist and are located within the plugin root directory.
+- `capabilities` override all registered items;
+- Each Tool's `parameters` is a Zod 4 object schema.
+- `index.mjs` can be checked with `node --check`;
+- The installation package includes runtime `dependencies` but does not depend on `devDependencies`.
+- stdio MCP uses available commands like `node`, and the server file is already bundled.
+
+### Runtime Diagnosis
+
+~~~bash
+opendesk plugins list
+opendesk plugins status
+opendesk plugins verify plugin-id
+opendesk plugins doctor
+~~~
+
+When a plugin fails to load, first check the PluginMgr diagnostic information. Common issues include inconsistent `id`, undeclared capabilities, incompatible API versions, `parameters` not being a Zod 4 object schema for the tool, exceeding MCP path boundaries, and errors thrown in the `setup`.
+
+### Release Check
+
+- `package.json` includes `name`, `version`, and `type: module`;
+- npm package declaration `package.json#opendesk`, or includes `opendesk.plugin.json`;
+- The plugin root directory after unzipping ZIP/TGZ should directly contain the manifest and entry points.
+- README describes the plugin's capabilities, configuration, permissions, side effects, and supported OpenDesk versions.
+- Do not archive access tokens, user paths, or locally generated files;
+- Verify Tool, renderer, and MCP connection and uninstallation behavior in both the CLI and GUI.

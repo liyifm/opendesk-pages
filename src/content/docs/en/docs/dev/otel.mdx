@@ -1,0 +1,225 @@
+---
+navGroup: Tracing and debugging
+sidebar:
+  order: 42
+title: Trace requests with OpenTelemetry
+description: Configure distributed tracing in OpenDesk Desktop and the CLI and export traces to Jaeger.
+---
+
+OpenDesk uses [OpenTelemetry](https://opentelemetry.io/) to trace LLM requests, tool calls, and hook invocations. This guide shows how to run Jaeger locally and configure tracing in Desktop and the CLI.
+
+## What is OpenTelemetry?
+
+OpenTelemetry is an open-source observability framework hosted by the CNCF. Its vendor-neutral APIs, SDKs, and tools let you collect and export traces, metrics, and logs.
+
+- **Unified Standards**: Does not rely on any specific backend. A single API can be used to interact with various backends such as Jaeger, Zipkin, Prometheus, and Grafana.
+- **Tracing**: It records the entire call chain of a request across various services/modules. Each stage in this chain is referred to as a “Span”.
+- **Automatic Context Propagation**: The parent-child relationships between spans are automatically transferred through the `context` mechanism in the asynchronous call chain.
+
+OpenDesk uses the **Trace Provider + OTLP HTTP Exporter** approach provided by OpenTelemetry to report all Span data to the backend you specify, using the standard OTLP protocol.
+
+## Install Jaeger locally to collect and analyze OTel data.
+
+[Jaeger](https://www.jaeger.io/) is a distributed tracing system that was open-sourced by Uber and donated to CNCF. It supports the OTLP protocol and is the preferred backend for OpenTelemetry in local development and debugging scenarios. This document explains how to integrate OpenDesk’s data into the observability framework using Jaeger.
+
+:::tip[You can also integrate any observable services that comply with the OTLP protocol.]
+The data reporting functionality of OpenDesk is implemented using `@opentelemetry/sdk-node`. It is compatible with any data monitoring and auditing services that comply with the OTLP protocol. Examples of such services include [Prometheus](https://prometheus.io/docs/guides/opentelemetry/), [Grafana](https://grafana.com/docs/opentelemetry/), as well as mainstream cloud service providers like [Huawei Cloud](https://support.huaweicloud.com/intl/zh-cn/bestpractice-apm2/apm_08_0027.html) and [Alibaba Cloud](https://help.aliyun.com/zh/opentelemetry/).
+:::
+
+### Method 1: Deploying the Jaeger service using Docker
+
+If you have already deployed the Docker service locally, then installing the official Docker images is the fastest way to get started. However, if you are not familiar with using Docker, or if your network environment doesn’t support the pulling of Docker images, then it’s recommended that you refer to *Method Two* for further instructions.
+
+```bash
+docker run -d --name jaeger \
+  -p 16686:16686 \
+  -p 4317:4317 \
+  -p 4318:4318 \
+  jaegertracing/all-in-one:latest
+```
+
+After startup, access the Jaeger UI at: `http://localhost:16686`
+
+### Method 2: Download the pre-built Jaeger All-in-One binary file from the official website
+
+Visit [Jaegertracing.io](https://www.jaegertracing.io/download/) to find the latest version of the pre-built binary files. Download these files from the download page. The official website provides pre-built versions for MacOS, Linux, and Windows operating systems. After downloading the files, simply execute the `./jaeger` command to start the system quickly. Here’s how to do it:
+
+```
+$ ./jaeger
+2026/07/18 22:46:49 application version: git-commit=d321ea3e86c3551e341e4529a5a8631b4e1d8f0a, git-version=v2.8.0, build-date=2025-07-04T16:53:12Z
+2026/07/18 22:46:49 No '--config' flags detected, using default All-in-One configuration with memory storage.
+2026/07/18 22:46:49 To customize All-in-One behavior, pass a proper configuration.
+2026-07-18T22:46:49.542+0800	info	service@v0.129.0/service.go:197	Setting up own telemetry...	{"resource": {"service.instance.id": "93d5a1c1-346f-4b20-981f-307a2506ac5e", "service.name": "jaeger", "service.version": "v2.8.0"}}
+......
+```
+
+### Verifying the running status of Jaeger
+
+After confirming that the container or process has been started, navigate to http://localhost:16686. You should be able to see the Jaeger’s query page.
+
+![Jaeger UI Home Page](../../../../../assets/images/opentelemetry/jaegerhome.png)
+
+### Jaeger's commonly used service paths
+
+- Console and query interface: [`http://localhost:16686`](http://localhost:16686)
+- OTLP HTTP trace endpoint: `http://localhost:4318/v1/traces` (used by OpenDesk).
+- OTLP gRPC trace endpoint: `http://localhost:4317/v1/traces`
+
+## Configuring OTel monitoring services in OpenDesk
+
+OpenDesk's telemetry configuration is stored in the `setting.json` file, under the `telemetry.opentelemetry.endpoints` path. It represents an array of endpoints. Each endpoint can be enabled or disabled independently, and multiple backends can be reported to at the same time. Both the OpenDesk CLI and the desktop version currently support configuration for OpenTelemetry.
+
+### Configuring in the OpenDesk desktop interface
+
+In the OpenDesk desktop interface, you can configure endpoints by selecting **Settings → Monitoring Settings**. There is no need to manually edit the JSON files.
+
+**Instructions:**
+
+1. Open the OpenDesk desktop interface. In the toolbar at the bottom left corner, click on the “Settings” icon to enter the **Settings** interface.
+3. Select **General Settings**, then scroll down to find **Telemetry Settings** at the bottom of the page.
+4. Click **Add Endpoint**, fill in the endpoint URL (e.g., `http://localhost:4318/v1/traces`), and then check the box next to “Enable this endpoint”.
+5. The configuration will take effect immediately after saving. No application restart is required.
+
+![GUI Telemetry Configuration Page](../../../../../assets/images/en/opentelemetry/guiconfig.png)
+
+> When you save changes, OpenDesk flushes pending spans and reinitializes the telemetry provider with the new settings. The changes take effect without restarting OpenDesk.
+
+### Configuring in OpenDesk CLI
+
+In the OpenDesk CLI, enter `/config` to open settings.
+
+![TUI Telemetry Configuration Page](../../../../../assets/images/en/opentelemetry/cliconfig.png)
+
+Select the **Telemetry Settings** page to open it. On the Telemetry Settings page:
+- Use `+ Add Endpoints` to add OTLP endpoints.
+- Select an existing endpoint that can be edited or deleted.
+- Supports setting of endpoint URLs, protocol types, and enable/disable switches.
+- Automatically reloads the file after saving
+
+![TUI Telemetry Configuration Page](../../../../../assets/images/en/opentelemetry/cliconfig2.png)
+
+### Directly edit setting.json to add configurations.
+
+In the OpenDesk configuration directory, edit the `setting.json` file and add the `telemetry` field to it:
+
+```json
+{
+  "telemetry": {
+    "opentelemetry": {
+      "endpoints": [
+        {
+          "name": "Local Jaeger",
+          "url": "http://localhost:4318/v1/traces",
+          "protocol": "opentelemetry",
+          "enabled": true
+        }
+      ]
+    }
+  }
+}
+```
+
+At startup, the CLI calls `initTelemetry()` to read the configuration and initialize the OTel SDK. On shutdown (`SIGTERM`, `SIGINT`, or `beforeExit`), it flushes pending spans.
+
+### Span level and coverage area
+
+OpenDesk creates Spans using `withSpan()`. This mechanism utilizes OpenTelemetry’s context propagation mechanism to establish parent-child relationships automatically. Any Span created within the `withSpan()` callback function becomes a child Span of the current Span.
+
+#### Application startup phase
+
+Both GUI and CLI methods generate separate traces, which help to track the time taken at each stage of the startup process.
+
+**GUI Startup** (Root Span: `startup.gui`)
+
+```
+startup.gui
+├── startup.pre_ready.registry
+├── startup.ready.global_state.init
+├── startup.ready.global_state.toolset_provider
+├── startup.ready.global_state.memory_review_hook
+├── startup.ready.global_state.goal_hooks
+├── startup.ready.global_state.harnesses
+├── startup.ready.restore_tasks
+├── startup.ready.browser_session
+├── startup.ready.create_window
+├── startup.ready.skills
+├── startup.ready.ipc_handlers
+└── startup.ready.finalize
+```
+
+**CLI Startup** (Root Span: `startup.cli`)
+
+```
+startup.cli
+├── startup.cli.temp_dir
+├── startup.cli.platform
+├── startup.cli.global_state.init
+├── startup.cli.global_state.builtin_agents
+├── startup.cli.global_state.goal_hooks
+├── startup.cli.global_state.harnesses
+├── startup.cli.registry
+├── startup.cli.terminal_theme
+└── startup.cli.tui_start
+```
+
+#### Conversation turns (task turns)
+
+The complete span level for a single agent conversation round is as follows:
+
+```
+task.turn                              # One conversation turn
+├── hook.before_turn_start             # Turn start hook
+├── llm.complete / llm.streamComplete  # Model inference (non-streaming / streaming)
+│   ├── llm.http_request               # Low-level HTTP requests to model APIs
+│   └── llm.metadata_query             # Querying meta-information such as the model’s context length.
+├── hook.after_completion              # Reasoning completion hook
+├── hook.before_tool_call              # Hook before calling individual tools
+├── tool.execute                       # Tool execution
+│   └── llm.http_request               # It is possible for the tool to initiate LLM requests internally.
+├── hook.after_tool_call               # Hook after a single tool call
+└── hook.before_finish_turn            # Hook before the round ends
+```
+
+#### Other independent Spans
+
+The following operations involve creating Spans independently outside of the current turn, and are not related to `task.turn`:
+
+| Span name | Covering the content |
+| --- | --- |
+| `llm.ask` | LLM one-time conversation requests (not streaming, processed via `completeText`) |
+| `llm.embed` | Text embedding |
+| `llm.batchEmbed` | Batch vectorization of text data |
+| `llm.rerank` | Re-ranking |
+| `llm.verify` | Verification of model connectivity |
+| `llm.list_models` | Fetch the model list |
+| `task.generate_name` | Automatically generates the task title. |
+
+> `llm.ask` and `llm.complete`/`llm.streamComplete` are different invocation paths. `llm.ask` represents a Span associated with the `completeText()` method, used for scenarios where processing needs to be completed in one go. Meanwhile, `llm.complete`/`llm.streamComplete` represent Spans related to the `complete()`/`streamComplete()` methods. They function as sub-Spans within the `task.turn` process.
+
+### Viewing Traces in Jaeger
+
+Start OpenDesk and send a message to the agent. Each model request and tool call produces a span that OpenDesk sends to Jaeger.
+
+1. Open `http://localhost:16686`.
+2. Select `opendesk` from the **Service** dropdown menu.
+3. Click **Find Traces** to view the trace list.
+4. Click on any trace to view the complete call chain diagram.
+
+![Details of Jaeger Trace](../../../../../assets/images/opentelemetry/hierarchy.png)
+
+### Common problems
+
+Q: I have configured the endpoint, but I can’t see any data in Jaeger. What should I do?
+
+1. Confirm that the Jaeger container/process is running: `docker ps | grep jaeger`
+2. Verified that the endpoint URL is accessible: `curl http://localhost:4318/v1/traces`. It should be noted that the Web service running on port 16686 must not be incorrectly configured as part of the endpoint URL.
+3. Check whether there is an entry `[OTel] OpenTelemetry initialized` in the OpenDesk logs.
+4. Confirm whether the endpoint is enabled. You can check this in the telemetry settings interface on the desktop or via CLI.
+
+Q: Is it possible to report data to multiple backends at the same time?
+
+Yes. Add each endpoint to the `endpoints` array. OpenDesk creates a separate `BatchSpanProcessor` and `OTLPTraceExporter` for each one.
+
+Q: Does configuration require a restart?
+
+Saving settings in the GUI or TUI triggers `reloadTelemetry()` automatically. If you edit `setting.json` directly, restart OpenDesk to apply the changes.

@@ -1,0 +1,118 @@
+---
+navGroup: Custom distribution channels
+sidebar:
+  order: 61
+title: Host a plugin catalog
+description: "Setting Up Your Own Plugin Marketplace: plugins.json List Format, Hosting Methods, Installation Verification, and Local Debugging"
+---
+
+A plugin channel is a JSON list of plugins hosted at an HTTP(s) address. OpenDesk pulls the list from the channel and renders plugin cards. When the user clicks to install, the main process downloads the archive package, unpacks it, verifies it, and installs it. Starting from version 0.3.10, custom channels can be added in settings. This page describes the list format and hosting requirements.
+
+## Preparation Work
+
+1. Package each plugin as an archive (`.zip` / `.tgz` / `.tar.gz`), with the plugin structure as described in [Plugin Structure Overview](/en/docs/dev/plugins/).
+2. Write the manifest JSON (referred to as the "manifest format" hereafter);
+3. Place the manifest and the archive package on the same HTTP server (they can be on the same static site, object storage, or raw address of a Git repository). It is recommended to write the archive package address as a relative path to the manifest. This way, if you change the domain or branch, you don't need to modify the manifest.
+4. In **Settings → Channel Settings → Plugin Channel**, add the channel by filling in the name and manifest URL. OpenDesk will connect to the internet to fetch and strictly parse the manifest before saving. Invalid entries will prevent the save from succeeding.
+
+Each enabled channel occupies a dedicated Tab at the top of the plugin market, with the Tab name using the channel name; the official channel is fixed as the first one.
+
+## List format
+
+The top-level structure supports two forms, which are equivalent:
+
+**1. Top-level Array**, directly list plugin entries:
+
+~~~json
+[
+  { "id": "review-helper", "...": "..." }
+]
+~~~
+
+**2. Top-Level Object**: `categories` declares the categories supported by the channel (optional, see below), with plugin entries placed in an array field—keys can be either `plugins` or `entries`, with no difference between them:
+
+~~~json
+{
+  "categories": ["办公文档", "效率工具"],
+  "plugins": [
+    { "id": "review-helper", "...": "..." }
+  ]
+}
+~~~
+
+The field descriptions are given in object form.
+
+### Channel Classification
+
+`categories` is an optional string array that declares which categories the channel supports. The toggle options in the plugin market, such as "All Plugins / Category A / Category B," come from it. Category names are free-form text but must match the values in the plugin entries' `category` field to be included; omitting this field indicates that the channel does not support category-based display, with all plugins appearing under "All Plugins."
+
+### plugin entry
+
+| field | Type | Required | Explanation |
+| --- | --- | --- | --- |
+| `id` | `string` | Yes | Plugin unique identifier; must start with a letter and can only contain letters, numbers, dots, underscores, and hyphens. Once installed, it becomes the plugin ID and **must match the `id` in the package's manifest**, otherwise installation will fail. |
+| `downloadUrl` | `string` | Yes | Archive package URL for the plugin; the extension must be `.zip` / `.tgz` / `.tar.gz`, and can be a relative path to the manifest. |
+| `displayName` | `string \| object` | No | Display name, supports `{ en, zh }` localization object; omitting it falls back to the plugin ID. |
+| `description` | `string \| object` | No | Description, and similarly supports localized objects |
+| `version` | `string` | No | Plugin Version: Must be a valid SemVer (e.g., `1.2.3`, which can include `-beta.1`) when declared, used by the market to compare with installed versions to generate the "Update Available" marker. |
+| `apiVersion` | `number` | No | Plugin API version; must be equal to the version supported by the host (currently `1`), omitting it means no declaration. |
+| `minOpenDeskVersion` | `string` | No | The minimum runnable version of OpenDesk (SemVer, inclusive boundaries); the entry still displays when the current host does not meet the requirement, but it is marked with "Requires OpenDesk ≥ x.y.z" and the button is disabled. |
+| `maxOpenDeskVersion` | `string` | No | The highest version of OpenDesk that can be run, semantically equivalent to the above. |
+| `platforms` | `string[]` | No | Supported platforms: `win32` / `darwin` / `linux` / `android` / `openharmony`; entries for platforms not present are **not displayed and not installable**, with omission indicating support across all platforms. |
+| `category` | `string[]` | No | Category Tags: Will be categorized only if the values and channels match those of `categories`. |
+| `author` | `object` | No | Author Information: `{ name, institution?, homepage? }`, where `name` is required; `name` and `institution` support localized objects, and both `homepage` fields only accept http(s). |
+| `homepage` | `string` | No | The site address for the plugin itself, accepts only http(s) |
+| `iconUrl` | `string` | No | Plugin Icon: Use the http(s) image link as is; relative links are parsed with the same benchmark as `downloadUrl`. Fallback to the first-letter icon if unreadable. |
+
+### Example
+
+~~~json
+{
+  "categories": ["办公文档"],
+  "plugins": [
+    {
+      "id": "opendesk-wps-slides",
+      "displayName": { "zh-CN": "OpenDesk WPS Slides", "en-US": "OpenDesk WPS Slides" },
+      "description": {
+        "zh-CN": "在 WPS 演示里用自然语言生成幻灯片。",
+        "en-US": "Generate WPS slides in natural language."
+      },
+      "version": "1.0.1",
+      "apiVersion": 1,
+      "platforms": ["win32", "openharmony"],
+      "category": ["办公文档"],
+      "author": { "name": { "zh-CN": "张三" }, "institution": { "zh-CN": "示例团队" } },
+      "homepage": "https://example.com/wps-slides",
+      "iconUrl": "icons/wps-slides.png",
+      "downloadUrl": "plugins/opendesk-wps-slides-1.0.1.zip"
+    }
+  ]
+}
+~~~
+
+## Parsing and Displaying Behaviors
+
+- **Single Error Tolerance**: If a single item is corrupted, it will be skipped and a warning will be logged; if the entire list fails to parse, it will report a "List Load Failure" and revert to the last successful cache.
+- **Duplicate ID**: Keep the first declaration when the same ID is declared multiple times in the same channel.
+- **Install Consistency**: During installation, the main process compares each item in the package's manifest with the entries in the market. The `version` / `apiVersion` / `minOpenDeskVersion` / `maxOpenDeskVersion` / `homepage` / `author` declared on both sides must match (versions are compared using SemVer, where `v1.0.0` and `1.0.0` are equivalent; URLs ignore trailing slashes; localized texts are compared per primary language tag). If there is a mismatch, the installation fails entirely, the disk does not retain this version, and the installed old version remains unchanged. The interface will display the differing fields in a popup. `displayName` / `description` allow the market to provide only some languages, and `category` allows the market to categorize the plugin independently, so these do not participate in the comparison.
+- **Built-in Plugin Conflict**: Entries with the same ID as built-in plugins are rejected before download (built-in takes precedence).
+- **Progress Feedback**: Installation download proceeds via platform fetch (inheriting proxy settings), with progress updates displayed on the card's progress bar.
+
+The manifest is cached for five minutes. Use Refresh at the upper right of the plugin marketplace to fetch it again immediately.
+
+The official plugin channel [OpenDesk-Community/official-plugin-registry](https://gitcode.com/OpenDesk-Community/official-plugin-registry) is an actual working complete list: it uses an object format (`categories` + `entries` keys), with entries using relative `downloadUrl` and `iconUrl`. Archive packages and icons are stored in the same repository, making it a comprehensive reference for self-built channels.
+
+## Local debugging
+
+When developing a plugin market, you don't need to set up a server first.
+
+~~~bash
+# Replace the official list with a local JSON file (applies to this process only)
+OPENDESK_PLUGIN_CATEGORY=D:/market/plugins.json opendesk
+~~~
+
+- Local manifests are read directly from disk every time. Changes take effect immediately.
+- Resolve relative paths within entries (e.g., `plugins/demo.zip` and `./assets/icon.png`) relative to the manifest file's directory into absolute paths: archive packages are directly handled by the local installation process, while icons are read by the host and inline as data URLs passed to the interface.
+- Plain HTTP download URLs are supported for testing with a local HTTP server.
+
+Environment variables can also point to the HTTP(S) address of a self-built service for integrated debugging of complete market interactions.

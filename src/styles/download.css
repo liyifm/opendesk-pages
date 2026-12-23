@@ -1,0 +1,452 @@
+.download-page {
+  max-width: 1100px;
+}
+
+:root {
+  --download-stable: #14866d;
+  --download-stable-deep: #0a5b4e;
+  --download-stable-soft: #e8f6f0;
+  --download-stable-line: rgba(20, 134, 109, 0.22);
+  --download-nightly: var(--download-stable);
+  --download-nightly-deep: var(--download-stable-deep);
+  --download-nightly-soft: var(--download-stable-soft);
+  --download-nightly-line: var(--download-stable-line);
+}
+
+.download-page__grid {
+  display: flex;
+  gap: 48px;
+  align-items: flex-start;
+}
+
+.download-page__content {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.download-page__header {
+  flex: 0 0 280px;
+  padding-top: 8px;
+}
+
+.download-page__header h1 {
+  margin-bottom: 12px;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1.15;
+}
+
+.download-page__header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.download-tabs__buttons {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 36px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.download-tab {
+  position: relative;
+  min-height: 46px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  padding: 0 22px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 160ms ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.download-tab:hover {
+  color: var(--ink);
+}
+
+.download-tab::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: transparent;
+  border-radius: 2px 2px 0 0;
+  transition: background 180ms ease;
+}
+
+.download-tab.active {
+  color: var(--download-stable-deep);
+}
+
+.download-tab.active::after {
+  background: var(--download-stable);
+}
+
+.download-tab[data-tab="nightly"].active {
+  color: var(--download-nightly-deep);
+}
+
+.download-tab[data-tab="nightly"].active::after {
+  background: var(--download-nightly);
+}
+
+.download-tab__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(16, 19, 20, 0.08);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.download-tab.active .download-tab__count {
+  background: var(--download-stable-soft);
+  color: var(--download-stable-deep);
+}
+
+.download-tab[data-tab="nightly"].active .download-tab__count {
+  background: var(--download-nightly-soft);
+  color: var(--download-nightly-deep);
+}
+
+.download-panel {
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+
+.download-panel[hidden] {
+  display: none;
+}
+
+.download-panel.active {
+  opacity: 1;
+  transform: none;
+}
+
+.download-card {
+  border: 1px solid var(--download-stable-line);
+  border-radius: 8px;
+  background:
+    linear-gradient(180deg, rgba(232, 246, 240, 0.72), rgba(255, 253, 248, 0) 42%),
+    var(--surface);
+  padding: 36px;
+  box-shadow: 0 1px 3px rgba(16, 19, 20, 0.04), 0 10px 28px rgba(20, 134, 109, 0.08);
+  transition: box-shadow 240ms ease;
+}
+
+.download-card:hover {
+  box-shadow: 0 1px 3px rgba(16, 19, 20, 0.06), 0 14px 36px rgba(20, 134, 109, 0.1);
+}
+
+.download-card--nightly {
+  border-color: var(--download-nightly-line);
+  background:
+    linear-gradient(180deg, rgba(228, 247, 238, 0.84), rgba(255, 253, 248, 0) 42%),
+    var(--surface);
+  box-shadow: 0 1px 3px rgba(16, 19, 20, 0.04), 0 10px 28px rgba(44, 174, 130, 0.08);
+}
+
+.download-card--nightly:hover {
+  box-shadow: 0 1px 3px rgba(16, 19, 20, 0.06), 0 14px 36px rgba(44, 174, 130, 0.12);
+}
+
+.download-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.download-card__version {
+  margin: 0;
+  color: var(--ink);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0;
+}
+
+.download-card__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  border: 1px solid;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.download-card__badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.download-card__badge--stable {
+  border-color: rgba(20, 134, 109, 0.34);
+  background: var(--download-stable-soft);
+  color: var(--download-stable-deep);
+}
+
+.download-card__badge--nightly {
+  border-color: rgba(44, 174, 130, 0.36);
+  background: var(--download-nightly-soft);
+  color: var(--download-nightly-deep);
+}
+
+.download-card__date {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.download-card__summary {
+  margin: 20px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.68;
+}
+
+.download-cli {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  margin-top: 28px;
+  border: 1px solid var(--download-stable-line);
+  border-radius: 8px;
+  background: rgba(232, 246, 240, 0.78);
+  padding: 16px 20px;
+}
+
+.download-card--nightly .download-cli {
+  border-color: var(--download-nightly-line);
+  background: rgba(228, 247, 238, 0.88);
+}
+
+.download-cli__label {
+  display: block;
+  color: var(--download-stable-deep);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.download-card--nightly .download-cli__label {
+  color: var(--download-nightly-deep);
+}
+
+.download-cli__command {
+  display: block;
+  margin-top: 6px;
+  color: var(--ink);
+  font: 13px/1.5 "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  overflow-wrap: anywhere;
+}
+
+.download-cli__copy {
+  min-height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--download-stable);
+  color: #fff;
+  padding: 0 16px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+
+.download-cli__copy:hover {
+  background: var(--download-stable-deep);
+}
+
+.download-cli__copy--nightly {
+  background: var(--download-nightly);
+  color: #fff;
+}
+
+.download-cli__copy--nightly:hover {
+  background: var(--download-nightly-deep);
+}
+
+.download-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.download-platform {
+  flex: 1 1 0;
+  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.download-platform__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.download-platform__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.download-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  border: 1px solid rgba(16, 19, 20, 0.1);
+  border-radius: 8px;
+  padding: 0 12px;
+  background: rgba(255, 253, 248, 0.72);
+  color: var(--ink);
+  text-decoration: none;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
+}
+
+.download-item:hover {
+  border-color: rgba(16, 19, 20, 0.2);
+  background: rgba(16, 19, 20, 0.06);
+}
+
+.download-item__label {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.download-item__badge {
+  flex: 0 0 auto;
+  border-radius: 4px;
+  padding: 2px 5px;
+  background: rgba(20, 134, 109, 0.1);
+  color: var(--download-stable-deep);
+  font: 10px/1.5 "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+.download-item__version {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-left: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.72;
+  white-space: nowrap;
+}
+
+.download-signing-note {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.download-signing-note code {
+  color: var(--ink);
+  font: 12px/1.5 "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+.download-signing-note a {
+  color: var(--accent-deep);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.download-signing-note a:hover {
+  text-decoration: underline;
+}
+
+.download-card__links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.download-card__links a {
+  color: var(--download-stable-deep);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: opacity 160ms ease;
+}
+
+.download-card__links a:hover {
+  opacity: 0.7;
+}
+
+.download-card__links .download-card__link--nightly {
+  color: var(--download-nightly-deep);
+}
+
+.download-card__links .download-card__history {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.download-hint {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.download-hint::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.5;
+  flex: 0 0 auto;
+}

@@ -1,24 +1,21 @@
 ---
-import { getCollection } from 'astro:content';
 import SiteLayout from '../layouts/SiteLayout.astro';
-import { toDownloadItem } from '../lib/releases';
+import { siteReleases } from '../lib/site-releases';
+import { pageLocale } from '../lib/docs-locale.mjs';
+import type { DownloadItem, ReleaseNote } from '../lib/releases';
 
-const notes = (await getCollection('releaseNotes')).sort(
-  (a, b) => b.data.date.getTime() - a.data.date.getTime(),
-);
-
-const formatDate = new Intl.DateTimeFormat('zh-CN', {
+const locale = pageLocale(Astro.url.pathname);
+const en = locale === 'en';
+const releases = await siteReleases(locale);
+const formatDate = new Intl.DateTimeFormat(locale, {
   year: 'numeric',
   month: '2-digit',
   day: '2-digit',
 });
 
-const notePath = (id: string) => `/news/${id.replace(/\.mdx?$/, '')}/`;
-
 const packageHost = 'download.bitclub.ai';
 
-const getPackageDownloads = (note: (typeof notes)[number]) => {
-  const item = toDownloadItem(note);
+const getPackageDownloads = (item: DownloadItem, body: string) => {
   const downloads: Array<{ label: string; url: string }> = [];
   const seenUrls = new Set<string>();
 
@@ -28,16 +25,13 @@ const getPackageDownloads = (note: (typeof notes)[number]) => {
     downloads.push({ label, url });
   };
 
-  for (const asset of [
-    ...(item?.windows ?? []),
-    ...(item?.harmonyos ?? []),
-    ...(item?.macos ?? []),
-    ...(item?.android ?? []),
-  ]) {
-    addDownload(asset.label, asset.url);
+  for (const [platform, assets] of Object.entries({ Windows: item?.windows, macOS: item?.macos, HarmonyOS: item?.harmonyos, Android: item?.android })) {
+    for (const asset of assets ?? []) {
+      addDownload(en ? [platform, asset.arch].filter(Boolean).join(' ') : asset.label, asset.url);
+    }
   }
 
-  for (const match of note.body.matchAll(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g)) {
+  for (const match of body.matchAll(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g)) {
     const [, label, url] = match;
     if (!url.includes(packageHost)) continue;
     addDownload(label.trim(), url);
@@ -53,36 +47,37 @@ const normalizeCliCommand = (command: string | undefined) =>
     .trim()
     .replace(/^npm\s+i\s+(-g|--global)\s+/i, 'npm install $1 ');
 
-const getCliCommand = (note: (typeof notes)[number]) =>
+const getCliCommand = (note: ReleaseNote) =>
   normalizeCliCommand(
     note.data.downloads?.cli ??
       note.body.match(/`([^`]*(?:npm|pnpm|yarn)[^`]*@bitclub\.ai\/opendesk-cli[^`]*)`/)?.[1],
   );
 
 const filters = [
-  { label: '全部', value: 'all' },
-  { label: '稳定版', value: 'stable-release' },
-  { label: '每日构建', value: 'nightly-release' },
+  { label: (en ? 'All' : '全部'), value: 'all' },
+  { label: (en ? 'Stable' : '稳定版'), value: 'stable-release' },
+  { label: (en ? 'Nightly' : '每日构建'), value: 'nightly-release' },
 ] as const;
 
-const releaseItems = notes.map((note) => ({
+const releaseItems = releases.map(({ source: note, text, item }) => ({
+  title: text.data.title,
   note,
-  noteUrl: notePath(note.id),
+  noteUrl: item.noteUrl,
   cliCommand: getCliCommand(note),
-  downloads: getPackageDownloads(note),
+  downloads: getPackageDownloads(item, text.body ?? ''),
 }));
 ---
 
-<SiteLayout frontmatter={{ title: '更新日志', description: 'OpenDesk 更新日志' }}>
+<SiteLayout frontmatter={{ title: (en ? 'Release notes' : '更新日志'), description: (en ? 'OpenDesk release notes' : 'OpenDesk 更新日志') }}>
   <section class="content-page release-page" data-release-filter-root>
     <div class="release-page__header">
       <div>
-        <h1>更新日志</h1>
-        <p>查看 OpenDesk 所有版本的更新记录</p>
+        <h1>{en ? 'Release notes' : '更新日志'}</h1>
+        <p>{en ? 'Changes in each OpenDesk release.' : '查看 OpenDesk 所有版本的更新记录'}</p>
       </div>
     </div>
 
-    <div class="release-filters" aria-label="更新类型筛选">
+    <div class="release-filters" aria-label={en ? 'Filter by release type' : '更新类型筛选'}>
       {
         filters.map((filter) => (
           <button
@@ -99,7 +94,7 @@ const releaseItems = notes.map((note) => ({
 
     <ol class="release-list release-list--timeline">
       {
-        releaseItems.map(({ note, noteUrl, cliCommand, downloads }) => {
+        releaseItems.map(({ note, title, noteUrl, cliCommand, downloads }) => {
           return (
           <li data-release-category={note.data.category}>
             <article class="release-item">
@@ -107,10 +102,10 @@ const releaseItems = notes.map((note) => ({
                 <div class="release-item__main">
                   <a class="release-title-link" href={noteUrl}>
                     <time datetime={note.data.date.toISOString()}>{formatDate.format(note.data.date)}</time>
-                    <span class="release-item__title">{note.data.title}</span>
+                    <span class="release-item__title">{title}</span>
                   </a>
                 </div>
-                <a class="release-note-link" href={noteUrl}>版本说明 →</a>
+                <a class="release-note-link" href={noteUrl}>{en ? 'Release notes →' : '版本说明 →'}</a>
               </div>
 
               {
@@ -124,9 +119,9 @@ const releaseItems = notes.map((note) => ({
                       class="release-cli-copy"
                       type="button"
                       data-copy-text={cliCommand}
-                      aria-label={`复制 ${note.data.title} CLI 安装命令`}
+                      aria-label={en ? `Copy CLI install command for ${title}` : `复制 ${title} CLI 安装命令`}
                     >
-                      复制
+                      {en ? 'Copy' : '复制'}
                     </button>
                   </div>
                 )
@@ -134,7 +129,7 @@ const releaseItems = notes.map((note) => ({
 
               {
                 downloads.length > 0 && (
-                  <div class="release-downloads" aria-label={`${note.data.title} 下载链接`}>
+                  <div class="release-downloads" aria-label={en ? `Downloads for ${title}` : `${title} 下载链接`}>
                     {downloads.map((download) => <a href={download.url}>{download.label}</a>)}
                   </div>
                 )
@@ -198,9 +193,9 @@ const releaseItems = notes.map((note) => ({
             const originalLabel = button.textContent ?? '复制';
             try {
               await writeClipboardText(text);
-              button.textContent = '已复制';
+              button.textContent = document.documentElement.lang === 'en' ? 'Copied' : '已复制';
             } catch {
-              button.textContent = '复制失败';
+              button.textContent = document.documentElement.lang === 'en' ? 'Copy failed' : '复制失败';
             }
 
             window.setTimeout(() => {

@@ -1,0 +1,32 @@
+WEBVTT
+
+00:00:00.080 --> 00:00:02.900
+Type an exclamation mark
+to enter shell mode.
+
+00:00:03.080 --> 00:00:06.900
+Run ls to list the files and
+folders in your workspace.
+
+00:00:07.080 --> 00:00:11.900
+Type the start of the Downloads path,
+then press Tab to complete it.
+
+00:00:12.080 --> 00:00:15.900
+Press Enter to change
+directories. List the files again.
+
+00:00:16.080 --> 00:00:19.900
+Use Tab to complete the file
+name after the cat command.
+
+00:00:20.080 --> 00:00:23.900
+Press Enter to read the JSON
+file in the terminal.
+
+00:00:24.080 --> 00:00:26.020
+Dismiss the output with Escape.
+
+00:00:26.020 --> 00:00:29.900
+Press Backspace at the empty
+prompt to return to chat.

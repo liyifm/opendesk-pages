@@ -1,0 +1,25 @@
+---
+interface Props {
+  name: string;
+  title: string;
+  poster?: string;
+}
+
+const { name, title, poster } = Astro.props;
+const base = `/assets/videos/en/${name}`;
+---
+
+<figure>
+  <video
+    src={`${base}.mp4`}
+    poster={poster}
+    aria-label={title}
+    style="display: block; width: 100%; height: auto;"
+    controls
+    playsinline
+    preload="metadata"
+  >
+    <track kind="captions" src={`${base}.vtt`} srclang="en" label="English" />
+  </video>
+  {Astro.slots.has('default') && <figcaption><slot /></figcaption>}
+</figure>

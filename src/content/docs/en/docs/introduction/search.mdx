@@ -1,0 +1,140 @@
+---
+navGroup: Getting to know OpenDesk
+sidebar:
+  order: 8
+title: Configure a search engine
+description: Choose search engines and configure web and academic search in Desktop or the CLI.
+---
+
+OpenDesk can search the web and academic sources for information that changes frequently or is missing from model training data.
+
+- Current news, stock prices, or weather forecasts.
+- Technical details the model may not know or recall accurately.
+
+## Search tools
+
+OpenDesk chooses a tool based on whether you provide a URL, ask a general question, or need academic papers.
+
+![Search Engine Example](../../../../../assets/images/en/introduction/search/example.png)
+
+### Fetch a page with WebFetch
+
+WebFetch retrieves a page by URL. It can fetch the page directly, extract the main text with Readability, or use the third-party Jina Reader service to prepare content for the model.
+
+WebFetch is always available. There is no setting to turn it off.
+
+### Search the web with WebSearch
+
+The agent can invoke a general-purpose search engine to retrieve information. On the desktop or in the CLI interface, you can set options to switch the search engine or disable this feature. To ensure that the search results do not confuse the agent, we currently only allow the use of one search engine at a time.
+
+The list of search engines we currently support includes:
+
+- **Bing** is free and enabled by default. It searches by issuing HTTP requests and reading the resulting web pages. Choose between its China and global search modes.
+- **DuckDuckGo** is free and searches by issuing HTTP requests and reading the resulting pages. It can return good results, but connections from mainland China may be unreliable.
+- **Baidu** is free. It sends HTTP requests and reads the resulting pages. Only Chinese-language search is supported.
+- [**Bocha**](https://open.bochaai.com/) is a paid search service based in China. Individual users receive a monthly free allowance.
+- [**Exa**](https://exa.ai/) is a paid service with a monthly free allowance for individuals. Connections from mainland China are generally reliable.
+- [**Tavily**](https://www.tavily.com/) is a paid service with a monthly free allowance for individuals. Connections from mainland China can be unreliable.
+- [**Brave**](https://search.brave.com/) is a paid service with a monthly free allowance for individuals. Connections from mainland China can be unreliable.
+
+### Find papers with AcademicSearch
+
+AcademicSearch finds preprints on arXiv and publication records in DBLP.
+
+If you don't need academic search tools, you can disable this option in the settings menu.
+
+## Configure the search engine in the desktop client
+
+### Configure via Natural Language (Recommended)
+
+On the desktop end, the most convenient configuration method is to directly tell OpenDesk your requirements using natural language:
+
+- "Set up Tavily Search"
+- "Check which search engines I can use now."
+- "Disable everything except Bing."
+
+OpenDesk will automatically call the search configuration skill to help you complete the setup.
+
+### Configure through the settings interface
+
+You can also manually manage search engines through the settings interface. Go to the settings page and find the "Search Engine Configuration" entry.
+
+![Search Engine Configuration](../../../../../assets/images/en/introduction/search/engines.png)
+
+Here you can:
+
+- Add the API Key for the Search Engine
+- Switch the default search engine (separately set for web search and academic search)
+- Enable or disable specific search tools
+
+### Configure Paid Search Engine
+
+For example, configuring Tavily Search:
+
+1. Go to the [Tavily Website](https://tavily.com/) to register an account and obtain an API Key.
+2. Find the Tavily search engine configuration in the OpenDesk settings
+3. Enter your API Key and save
+
+The configuration process for other paid search engines is similar and requires registration with the respective service provider to obtain an API Key.
+
+## Configure the search engine in the CLI
+
+### Configure via natural language
+
+As in Desktop, the easiest way to set up search in the CLI is to ask OpenDesk in a conversation:
+
+```
+Set up Exa search.
+```
+
+```
+Which search engines can I use right now?
+```
+
+```
+Disable every search engine except Bing.
+```
+
+![CLI Natural Language Configuration Search](../../../../../assets/images/en/introduction/search/cli_natural.png)
+
+### Configure with the /config command
+
+You can also enter the configuration interface using a slash command:
+
+1. Enter `/config` to open the settings interface
+2. Select **Search Settings**
+3. Enable web or academic search and choose the default engine for each.
+
+The first group controls web search, and the second controls academic search.
+
+![Search Settings submenu in the CLI](../../../../../assets/images/en/introduction/search/cli_config.png)
+
+### Modify directly through the configuration file
+
+For scenarios requiring bulk configuration or automated deployment, edit the `applications.search` field in `~/.opendesk/setting.json`:
+
+```json
+{
+  "applications": {
+    "search": {
+      "channels": {
+        "tavily": { "api_key": "your-api-key-here" },
+        "brave": { "api_key": "your-api-key-here" },
+        "bocha": { "api_key": "your-api-key-here" },
+        "exa": { "api_key": "your-api-key-here" },
+        "bing": { "lang": "zh" }
+      },
+      "defaultWebSearch": "bing",
+      "defaultAcademicSearch": "arxiv",
+      "webSearchEnabled": true,
+      "academicSearchEnabled": true
+    }
+  }
+}
+```
+
+Note that the API key for the search channel is optional and can be filled in according to your needs; you don't need to include it for each one.
+
+:::tip[Web Search vs Academic Search]
+OpenDesk categorizes search engines into two types: web search and academic search. They can be separately configured for default engines and enabled states. When you ask for tech news, product prices, etc., the system uses web search; when you need to find papers or academic resources, the system switches to academic search.
+:::

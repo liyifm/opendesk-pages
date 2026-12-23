@@ -1,0 +1,571 @@
+---
+navGroup: Application development
+sidebar:
+  order: 36
+title: Configuration file format
+description: "Explanation of the compatible configuration formats for setting.json, model providers, application settings, and server configurations."
+---
+
+OpenDesk’s current persistence configuration file is a JSON file. The core file name is `setting.json`. The configuration is validated using the Zod Schema during runtime, and default values are assigned accordingly. The detailed configuration is defined in the `src/main/utils/setting.ts` file within the OpenDesk main repository. Application-level configurations are loaded from each application’s `getConfigSchema()` method and stored under the `applications` field.
+
+The format described in this document refers to the actual formats used for reading, writing, and verification of data in current code. It does not represent any future planned formats.
+
+## Configuration directory
+
+OpenDesk first parses the application data directory, and then reads from and writes to `setting.json` within that directory.
+
+| scenarios | Default directory |
+| --- | --- |
+| Use `--config-directory <path>`. | `<path>` |
+| OpenHarmony with `USER_DATA_PATH` set | `$USER_DATA_PATH` |
+| Windows with `APPDATA` set | `%APPDATA%/opendesk` |
+| Unix-like system with `HOME` set | `$HOME/.opendesk` |
+| When Electron is available | `app.getPath("userData")` |
+| Fallback | The `.opendesk` directory in the current working directory. |
+
+These subdirectories will also be created within the same application data directory, as needed.
+
+| Path | Uses |
+| --- | --- |
+| `setting.json` | Main configuration file |
+| `logs/app.log` | Logs |
+| `tasks/` | Tasks and session status |
+| `artifacts/` | Task outcomes |
+| `artifacts/<taskId>/tool-results/` | Tool invocation results |
+| `artifacts/<taskId>/session-memory/` | Session memory |
+| `workspace/` | Unix-like temporary workspace |
+
+The default temporary workspace is `$USERPROFILE/opendesk` on Windows and `<appDirectory>/workspace` on Unix-like systems.
+
+## Reading and Writing Rules
+
+The `setting.json` file must contain valid JSON data. If the file is empty, JSON parsing fails, or the schema validation fails, OpenDesk will record the error and revert to the default settings.
+
+When saving the configuration, 4 spaces are used for indentation to reconstruct the entire JSON structure. It is recommended to modify the configuration using `/config`, `quickpass`, or the server API. When editing manually, ensure that the field types are correctly specified.
+
+Some compatibility adjustments are performed during the configuration process.
+
+| Old format | Current processing |
+| --- | --- |
+| Top-level element: `display` | Automatic migration to `gui_config` |
+| `reason_display: "on"` | Migrated to `"full"`. |
+| `reason_display: "off"` | Migrated to `"partial"`. |
+| The `provider_type` of the provider is empty. | Process using the `"openai"` method. |
+
+Top-level unknown fields should not be relied upon for persistence. Whether additional fields are allowed in application-level configurations depends on the schema of the corresponding application. For example, `channelmgr` is a flexible object type.
+
+## Top-level structure
+
+A complete `setting.json` file has the following structure at the top level:
+
+```json
+{
+    "locale": "auto",
+    "default_model": "",
+    "default_intent_parsing_model": "",
+    "default_embedding_model": "",
+    "default_reranker_model": "",
+    "default_vision_model": "",
+    "default_workspace": "",
+    "reason_display": "full",
+    "providers": [],
+    "models": [],
+    "gui_config": {},
+    "cli_config": {},
+    "environ": {},
+    "applications": {}
+}
+```
+
+### Basic Fields
+
+| Field | Type | Default value | Description |
+| --- | --- | --- | --- |
+| `locale` | `"auto"`, `"zh-CN"`, `"en-US"` | `"auto"` | Interface language. With `"auto"`, OpenDesk chooses Chinese or English based on the system language. |
+| `default_model` | `string` | `""` | Alias of the default chat model. It must match an entry in `models[].alias`. |
+| `default_intent_parsing_model` | `string` | `""` | Alias of the intention parsing model. |
+| `default_embedding_model` | `string` | `""` | Vector embedding model alias. |
+| `default_reranker_model` | `string` | `""` | Alias of the model used to rerank search results. |
+| `default_vision_model` | `string` | `""` | Alias of the vision model used for tasks such as extracting memories from images. |
+| `default_workspace` | `string` | `""` | Default workspace. Uses a temporary workspace when there is no workspace or the directory is invalid. |
+| `reason_display` | `"full"`, `"partial"` | `"full"` | The mode for displaying the content of thoughts. `full` displays the entire Markdown format; `partial` only shows the portion of the text at the end. |
+| `environ` | `object` | `{}` | Global shell environment variables, which are shared among all shell commands. |
+| `applications` | `object` | `{}` | Application-level configuration, keyed by application bundle name. |
+
+The startup parameter `--language <lang>` only affects this particular run, and does not affect the `locale` setting.
+
+## Model providers (`providers`)
+
+`providers` is a list of model providers. Each item has the following structure:
+
+```json
+{
+    "name": "openai",
+    "provider_type": "openai",
+    "base_url": "https://api.openai.com/v1",
+    "api_key": "sk-...",
+    "no_proxy": false,
+    "enabled": true
+}
+```
+
+| Field | Type | Default value | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | `"openrouter"` | The name of the local provider, referenced by `models[].provider_name`. |
+| `provider_type` | `"openai"`, `"anthropic"` | `"openai"` | Protocol type. Empty value or defaults to OpenAI-compatible format. |
+| `base_url` | `string` | `"https://openrouter.ai/api/v1"` | The address of the model service API. |
+| `api_key` | `string` | `""` | API key. |
+| `no_proxy` | `boolean` | `false` | Whether proxying is disabled. |
+| `enabled` | `boolean` | Unset | Omit this field or set it to `true` to enable the provider. Set it to `false` to disable it. |
+
+Currently, the TUI includes various provider templates, such as OpenAI, OpenRouter, Cerebras, SiliconFlow, DeepSeek, OpenCode Go, Zhipu, Kimi, MiniMax, Alibaba Cloud Bailian, Baidu Qianfan, Volcano Engine, Ollama, and LM Studio. These templates are used solely for configuration purposes; in actual operation, only the fields listed in the table are utilized.
+
+## Models (`models`)
+
+`models` lists local model aliases. Each entry refers to a provider by its `provider_name`.
+
+```json
+{
+    "alias": "gpt4o",
+    "provider_name": "openai",
+    "model_name": "gpt-4o",
+    "reasoning_effort": "",
+    "context_length": 128000,
+    "custom_headers": {
+        "X-Custom-Header": "value"
+    }
+}
+```
+
+| Field | Type | Default value | Description |
+| --- | --- | --- | --- |
+| `alias` | `string` | `"model_alias"` | Local model alias. This name is used for both CLI and TUI commands, as well as for default model settings. |
+| `provider_name` | `string` | `"openrouter"` | Service provider name, corresponding to `providers[].name`. |
+| `model_name` | `string` | `"google/gemini-2.5-flash"` | Name of the service provider-side model. |
+| `reasoning_effort` | `""`, `"none"`, `"low"`, `"medium"`, `"high"` | `""` | Default depth for model inference. An empty string indicates using the default values of the model. |
+| `context_length` | `non-negative integer` | Unset | Context length. If this value is greater than 0, the system-generated estimate will be overwritten; if it is 0 or left empty, an automatic estimation will be performed. |
+| `custom_headers` | `object` | Unset | HTTP request headers attached during the model request. |
+
+After the configuration is loaded, OpenDesk will validate all `default_*_model` fields. If the default model points to an invalid `alias`, the corresponding field will be cleared automatically, and the configuration will be saved.
+
+## GUI configuration
+
+`gui_config` stores settings related to the desktop version.
+
+```json
+{
+    "theme_preference": "system",
+    "scale_factor": 1,
+    "font_preset": "default",
+    "ctrl_enter_send": false,
+    "recent_workspaces": []
+}
+```
+
+| Field | Type | Default value | Description |
+| --- | --- | --- | --- |
+| `theme_preference` | `"system"`, `"light"`, `"dark"` | `"system"` | Theme preference. |
+| `scale_factor` | `number` | `1` | GUI scaling factor, ranging from 0.5 to 2.0. |
+| `font_preset` | `"default"`, `"lxgwwenkai"` | `"default"` | Font settings. |
+| `ctrl_enter_send` | `boolean` | `false` | Whether to use Ctrl+Enter to send messages. |
+| `recent_workspaces` | `string[]` | `[]` | List of recently used workspaces. OpenDesk keeps up to 20 entries. |
+
+## CLI Configuration
+
+`cli_config.shortcuts` stores the terminal shortcut keys.
+
+```json
+{
+    "shortcuts": {
+        "switch_mode": "ctrl+k",
+        "switch_model": "f2",
+        "clear_input": "ctrl+c",
+        "endline": "ctrl+j",
+        "show_help": "ctrl+h",
+        "list_tasks": "ctrl+l"
+    }
+}
+```
+
+| Fields | Default value | Description |
+| --- | --- | --- |
+| `switch_mode` | `ctrl+k` | Switch between agent modes. |
+| `switch_model` | `f2` | Switching between models. |
+| `clear_input` | `ctrl+c` | Clear the input field. |
+| `endline` | `ctrl+j` | Enter a new line in the input field. |
+| `show_help` | `ctrl+h` | Open the help section. |
+| `list_tasks` | `ctrl+l` | Display the task list. |
+
+The shortcut configuration page does not accept an ordinary unmodified key as a shortcut. It is recommended to use combinations such as `ctrl+`, `alt+`, or `shift+` for shortcuts.
+
+## Permission configuration: permission
+
+“permission” is a compatibility setting for Opencode, used to generate rules for OpenDesk during the initialization of the permission engine.
+
+The value can be a global action.
+
+```json
+{
+    "permission": {
+        "read": "allow",
+        "edit": "ask",
+        "bash": "deny"
+    }
+}
+```
+
+It can also be configured by path or resource pattern:
+
+```json
+{
+    "permission": {
+        "read": {
+            "docs/**": "allow",
+            "secrets/**": "deny"
+        },
+        "edit": {
+            "src/**": "ask"
+        },
+        "webfetch": {
+            "https://example.com/**": "allow"
+        }
+    }
+}
+```
+
+The action value can only be:
+
+| Value | Meaning |
+| --- | --- |
+| `allow` | Permitted |
+| `ask` | Asking questions of the user |
+| `deny` | Rejection |
+
+The supported permission names are as follows:
+
+| Permission Name | OpenDesk Resource Rules |
+| --- | --- |
+| `read`, `glob`, `grep` | File reading |
+| `edit`, `write` | File writing |
+| `bash` | Command execution. Only the global patterns `*` and `**` are accepted. OpenDesk ignores other patterns. |
+| `webfetch`, `websearch` | Network access |
+| `skill` | Skill access |
+
+OpenDesk expands `~` in file patterns, then resolves relative paths against the current workspace. Both `*` and `**` indicate global matching.
+
+## Application-level configurations.
+
+The key under `applications` is the application’s bundleName. Each application only reads its own partition.
+
+```json
+{
+    "applications": {
+        "filemgr": {},
+        "search": {},
+        "mcpmgr": {},
+        "skillmgr": {}
+    }
+}
+```
+
+### filemgr
+
+File management application configuration:
+
+```json
+{
+    "enabled": true,
+    "entries": [
+        {
+            "root": "/home/user/Documents",
+            "include_patterns": [
+                "**/*.{txt,md}",
+                "**/*.{pdf,docx,pptx,xlsx,csv}",
+                "**/*.{json,yaml,yml,xml,html,css,js}"
+            ],
+            "exclude_patterns": [
+                "**/node_modules/**",
+                "**/.git/**"
+            ]
+        }
+    ]
+}
+```
+
+| Field | Type | Default value | Description |
+| --- | --- | --- | --- |
+| `enabled` | `boolean` | `false` | Whether to enable the AI file system. |
+| `entries` | `array` | `[]` | File scanning entry list. |
+| `entries[].root` | `string` | User's home | Scan the root directory. |
+| `entries[].include_patterns` | `string[]` | Common text, Office, JSON/Web files | Patterns to include. |
+| `entries[].exclude_patterns` | `string[]` | `node_modules`, `.git` files, IDE cache, etc. | Patterns to exclude. |
+
+MacOS will exclude directories like `~/Library/**` and `.DS_Store`. On Windows, directories such as `AppData`, `C:/Windows/**`, and `C:/Temp/**` will also be excluded.
+
+### search
+
+Configuration for fusion search applications:
+
+```json
+{
+    "channels": {
+        "tavily": { "api_key": "" },
+        "brave": { "api_key": "" },
+        "bocha": { "api_key": "" },
+        "exa": { "api_key": "" },
+        "bing": { "lang": "zh" }
+    },
+    "defaultWebSearch": "bing",
+    "defaultAcademicSearch": "arxiv",
+    "webSearchEnabled": true,
+    "academicSearchEnabled": true
+}
+```
+
+| Field | Type | Default value | Description |
+| --- | --- | --- | --- |
+| `channels.tavily.api_key` | `string` | `""` | Tavily API key. |
+| `channels.brave.api_key` | `string` | `""` | Brave API key. |
+| `channels.bocha.api_key` | `string` | `""` | Bocha API Key. |
+| `channels.exa.api_key` | `string` | `""` | Exa API key. |
+| `channels.bing.lang` | `"zh"`, `"en"` | `"zh"` | Bing search mode. |
+| `defaultWebSearch` | `enum` | `"bing"` | Options include `tavily`, `bing`, `duckduckgo`, `brave`, `bocha`, `exa`, and `baidu`. |
+| `defaultAcademicSearch` | `"arxiv"`, `"dblp"` | `"arxiv"` | Default academic search engine. |
+| `webSearchEnabled` | `boolean` | `true` | Whether to enable the web search tool. |
+| `academicSearchEnabled` | `boolean` | `true` | Whether the academic search tool should be enabled. |
+
+### mcpmgr
+
+MCP Management Application Configuration:
+
+```json
+{
+    "servers": [
+        {
+            "id": "mcp_filesystem",
+            "name": "filesystem",
+            "transport": "stdio",
+            "enabled": true,
+            "command": "npx",
+            "args": ["-y", "@modelcontextprotocol/server-filesystem", "."],
+            "cwd": "",
+            "env": {},
+            "headers": {}
+        }
+    ]
+}
+```
+
+| Field | Type | Default value | Description |
+| --- | --- | --- | --- |
+| `servers[].id` | `string` | `""` | Unique identifier for the service. |
+| `servers[].name` | `string` | `""` | It is used to display the name, and also for matching with the MCP names in the server API. |
+| `servers[].transport` | `"stdio"`, `"sse"`, `"streamableHttp"` | `"stdio"` | Transmission protocols. |
+| `servers[].enabled` | `boolean` | `true` | Whether it should be enabled. |
+| `servers[].command` | `string` | Unset | `stdio` command. |
+| `servers[].args` | `string[]` | `[]` | `stdio` parameter. |
+| `servers[].cwd` | `string` | Unset | `stdio` working directory. |
+| `servers[].url` | `string` | Unset | `sse` or `streamableHttp` URLs. |
+| `servers[].env` | `object` | `{}` | `stdio` environment variable. |
+| `servers[].headers` | `object` | `{}` | HTTP request headers. |
+
+`servers[].id` is automatically generated by OpenDesk when adding, installing, or importing servers using the MCP management tool. The current format is:
+
+```text
+mcp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}
+```
+
+It consists of the `mcp_` prefix, a millisecond timestamp, an underscore, and a random base-36 suffix about six characters long. For example, `mcp_1765200000000_ab12cd`. This ID is not a stable hash derived from `name`, `command`, or `url`. If the same MCP configuration is removed and re-added later, a new ID will be generated.
+
+When manually editing the `setting.json` file, you can also specify your own `id`. However, it’s important to ensure that the `id` is unique within the `servers` list. Updates, deletions, startup/stop operations, and worker connections in OpenDesk are all managed based on the `id`. Some paths in the server compatibility interface also allow for searching using the `id`.
+
+### skillmgr
+
+Skill management application configuration:
+
+```json
+{
+    "enabled": true,
+    "external_paths": ["/path/to/skills"],
+    "skillsmp_api_key": ""
+}
+```
+
+| Field | Type | Default value | Description |
+| --- | --- | --- | --- |
+| `enabled` | `boolean` | `false` | Whether the skill is enabled. |
+| `external_paths` | `string[]` | Unset | Additional Skills scanning directory. You can specify either a single skill’s root directory or a directory containing multiple skills. |
+| `skillsmp_api_key` | `string` | Unset | SkillsMP API key. |
+
+OpenDesk scans each path in `external_paths` recursively for directories containing `SKILL.md` and deduplicates them by their resolved paths. The identified skills will be included in the skill list for Agent/server mode. The GUI skill center will display an "External Skills" tab when external skills exist. This display is only for visualization purposes, and no operations such as enabling, disabling, or deleting these skills are available. Each skill’s details show its external path.
+
+### channelmgr
+
+The configuration of the message plugin management application is a loose object, which saves the parameters for each plugin based on the plugin ID.
+
+```json
+{
+    "feishu": {
+        "enabled": true
+    }
+}
+```
+
+The specific fields are determined by the installed message plugin.
+
+### browser
+
+Embedded browser configuration:
+
+```json
+{
+    "defaultHomepage": "about:blank",
+    "userAgent": ""
+}
+```
+
+### mailbox
+
+Email application configuration:
+
+```json
+{
+    "currentProfileId": "work",
+    "profiles": [
+        {
+            "name": "work",
+            "username": "user@example.com",
+            "email": "user@example.com",
+            "password": "",
+            "inbox": {
+                "protocol": "imap",
+                "imap": { "host": "imap.example.com", "tls": true, "port": 993 }
+            },
+            "outbox": {
+                "smtp": { "account": "user@example.com", "host": "smtp.example.com", "tls": true, "port": 587 }
+            }
+        }
+    ]
+}
+```
+
+`inbox.protocol` can be set to `pop3` or `imap`. The default port for POP3 is 995, for IMAP it’s 993, and for SMTP it’s 587.
+
+### Other application configurations
+
+| Applications | Configuration |
+| --- | --- |
+| `calendar` | `{ "dataSources": { "outlook": { "enabled": false } } }` |
+| `devicemgr` | `{ "enabled": true, "port": 18789, "autoApproveLocal": true }` |
+| `knowledgebase` | `{ "zhipu": { "api_key": "", "enabled": false } }` |
+
+## Minimal working example
+
+This example configures an OpenAI-compatible provider, defines a model alias, and sets it as the default chat model.
+
+```json
+{
+    "locale": "auto",
+    "default_model": "gpt4o",
+    "default_intent_parsing_model": "",
+    "default_embedding_model": "",
+    "default_reranker_model": "",
+    "default_vision_model": "",
+    "default_workspace": "",
+    "reason_display": "full",
+    "providers": [
+        {
+            "name": "openai",
+            "provider_type": "openai",
+            "base_url": "https://api.openai.com/v1",
+            "api_key": "sk-...",
+            "no_proxy": false
+        }
+    ],
+    "models": [
+        {
+            "alias": "gpt4o",
+            "provider_name": "openai",
+            "model_name": "gpt-4o",
+            "reasoning_effort": "",
+            "context_length": 128000
+        }
+    ],
+    "gui_config": {
+        "theme_preference": "system",
+        "scale_factor": 1,
+        "font_preset": "default",
+        "ctrl_enter_send": false,
+        "recent_workspaces": []
+    },
+    "cli_config": {
+        "shortcuts": {
+            "switch_mode": "ctrl+k",
+            "switch_model": "f2",
+            "clear_input": "ctrl+c",
+            "endline": "ctrl+j",
+            "show_help": "ctrl+h",
+            "list_tasks": "ctrl+l"
+        }
+    },
+    "environ": {},
+    "applications": {}
+}
+```
+
+## QuickPass: Import and Export Functions
+
+OpenDesk can export settings as a QuickPass string for import into another installation.
+
+TUI commands:
+
+```bash
+/quickpass config base
+/quickpass config all
+```
+
+CLI Sub-commands:
+
+```bash
+opendesk quickpass export --base
+opendesk quickpass export --all
+opendesk quickpass import '[[Opendesk ...]]'
+```
+
+The `base` export does not include the `applications` field; the existing application configurations will be retained during import. The `all` export includes all configuration details.
+
+QuickPass strings use this format:
+
+```text
+[[Opendesk <name> -- <payloadBase64><checksum>]]
+```
+
+Hash the Base64 payload string with SHA-256, take the first six bytes of the digest, and Base64-encode those bytes to produce the eight-character checksum. If the checksum fails validation, OpenDesk rejects the import before writing any settings.
+
+## Compatibility relationships with opencode servers
+
+In the OpenDesk server mode, the `/config` and `/global/config` endpoints convert the internal `setting.json` file into a format compatible with opencode.
+
+```json
+{
+    "model": "openai/gpt4o",
+    "provider": {
+        "openai": {
+            "api": "openai",
+            "options": {
+                "apiKey": "sk-...",
+                "baseURL": "https://api.openai.com/v1",
+                "noProxy": false
+            }
+        }
+    },
+    "permission": {}
+}
+```
+
+When PATCHing `/config` or `/global/config`, two types of payloads are supported:
+
+1. In the Opencode-style format: `{ "model": "...", "provider": { ... } }`.
+2. OpenDesk native fields, such as `{ "default_model": "...", "applications": { ... } }`.
+
+Sending an empty object `{}` or `{ "config": {} }` will trigger the reloading of `setting.json` from the disk, and refresh both the skills and the current task context.

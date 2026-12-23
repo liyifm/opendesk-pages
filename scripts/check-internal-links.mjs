@@ -42,7 +42,9 @@ try {
 await walk(rootPath);
 
 const missing = [];
-const attrPattern = /(?:href|src)=["']([^"']+)["']/g;
+const docs = new Map();
+const videosByPage = new Map();
+const attrPattern = /(?:href|src|poster)=["']([^"']+)["']/g;
 const xmlLinkPattern = /<(?:link|guid|loc)(?:\s[^>]*)?>([^<]+)<\/(?:link|guid|loc)>/g;
 
 function decodeXml(text) {
@@ -69,6 +71,40 @@ for (const path of sourceFiles) {
   const source = `/${relative(rootPath, path).replaceAll('\\', '/')}`;
   const body = await readFile(path, 'utf8');
 
+  if (source.endsWith('/index.html')) {
+    const videos = [...body.matchAll(/<video\b([^>]*)>([\s\S]*?)<\/video>/g)];
+    const streams = [...body.matchAll(/<iframe\b[^>]*\.cloudflarestream\.com\/([^/"]+)\/iframe/g)]
+      .map((match) => match[1]);
+    if (videos.length || streams.length) {
+      videosByPage.set(source, { count: videos.length + streams.length, streams });
+    }
+    if (source.startsWith('/en/')) {
+      for (const [, attrs, content] of videos) {
+        const clip = attrs.match(/\bsrc="(\/assets\/videos\/en\/[^"]+)\.mp4"/)?.[1];
+        const tracks = content.match(/<track\b[^>]*>/g) ?? [];
+        const hasCaptions = tracks.some((tag) =>
+          tag.includes('kind="captions"') && tag.includes('srclang="en"') && tag.includes(`src="${clip}.vtt"`)
+        );
+        if (!clip || !hasCaptions) {
+          missing.push(`${source} needs an English video and matching captions`);
+        }
+      }
+    }
+  }
+
+  if (/^\/(en\/)?docs\/.*index\.html$/.test(source)) {
+    const encoded = body.match(/data-anchors="([^"]*)"/)?.[1];
+    const anchors = encoded ? JSON.parse(decodeXml(encoded)) : {};
+    const ids = new Set(Array.from(body.matchAll(/\sid="([^"]+)"/g), (m) => m[1]));
+    docs.set(source, { anchors, ids });
+    // Check rendered section IDs, including slugs generated for repeated headings.
+    for (const [, id] of body.matchAll(/<h[2-6]\b[^>]*\sid="([^"]+)"/g)) {
+      if (id !== 'starlight__on-this-page' && !Object.hasOwn(anchors, id)) {
+        missing.push(`${source}#${id} has no language switch target`);
+      }
+    }
+  }
+
   for (const rawUrl of extractUrls(path, body)) {
     if (/^(mailto:|tel:|#|data:|javascript:)/.test(rawUrl)) continue;
 
@@ -92,6 +128,32 @@ for (const path of sourceFiles) {
 
     if (!candidates.some((candidate) => routes.has(candidate) || files.has(candidate))) {
       missing.push(`${source} -> ${absoluteUrl}`);
+    }
+  }
+}
+
+for (const [source, { count, streams }] of videosByPage) {
+  if (source.startsWith('/en/')) continue;
+  const target = '/en' + source;
+  const translated = videosByPage.get(target);
+  if (translated?.count !== count) {
+    missing.push(`${target} has ${translated?.count ?? 0} videos, expected ${count}`);
+  }
+  if (translated?.streams.some((id) => streams.includes(id))) {
+    missing.push(`${target} reuses a video from ${source}`);
+  }
+}
+
+for (const [source, { anchors, ids }] of docs) {
+  const target = source.startsWith('/en/') ? source.slice(3) : '/en' + source;
+  const other = docs.get(target);
+  if (!other) {
+    missing.push(`${source} -> ${target}`);
+    continue;
+  }
+  for (const [from, to] of Object.entries(anchors)) {
+    if (!ids.has(from) || !other.ids.has(to)) {
+      missing.push(`${source}#${from} -> ${target}#${to}`);
     }
   }
 }

@@ -63,7 +63,7 @@ description: ""
 
 ![添加补充信息](../../../../assets/images/advanced/long-horizon/goal/gui_goal_supplement_queue.png)
 
-若选择立即发送，该文本消息会作为当前 Goal 的补充信息，而不是一个独立的新任务。OpenDesk 会在当前工具执行结束后读取补充内容，并结合它继续推进。
+若点击「补充」，该文本消息会作为当前 Goal 的补充信息，而不是一个独立的新任务。OpenDesk 会在当前工具执行结束后读取补充内容，并结合它继续推进。
 ![执行补充信息](../../../../assets/images/advanced/long-horizon/goal/gui_goal_supplement.png)
 
 需要注意的是，Goal 正在执行时，图片和附件不能作为补充信息发送。你可以先用文字补充要求，或者暂停、清除 Goal 后再按普通任务的方式发送附件。
@@ -117,11 +117,11 @@ Goal 创建后，CLI 会显示 Goal 面板。面板中包含以下信息：
 
 ### 在执行中补充信息
 
-Goal 正在执行时，直接输入纯文本即可添加补充信息：
+Goal 执行期间可以输入纯文本。使用默认设置时，按 **Ctrl+Enter** 补充当前任务，按 **Enter** 将消息排队。
 
 ![cli补充goal](../../../../assets/images/advanced/long-horizon/goal/cli_supplement_goal.png)
 
-CLI 会提示"Goal 正在执行，你的消息已作为补充信息加入，将在当前工具结束后生效"。补充消息不会进入普通消息等待队列。
+目标面板下方会显示当前可用的快捷键。
 
 同样的，Goal 正在执行时，请不要在补充消息中附加图片或文件。需要发送附件时，可以先暂停或清除 Goal。
 

@@ -1,0 +1,85 @@
+---
+navGroup: Advanced use
+sidebar:
+  order: 18
+title: Configure an on-device knowledge base
+description: "Turn local directories into an on-device knowledge base with the Smart File System"
+---
+
+import EnglishWalkthrough from '../../../../../components/EnglishWalkthrough.astro';
+
+Open **File System** in the lower-left corner of OpenDesk Desktop to configure the **Smart File System**, OpenDesk’s on-device knowledge base. It scans the local directories you select, extracts their text, and builds an index so the agent can find passages by meaning.
+
+OpenDesk scans and parses files locally and stores the index on your device. Whether text leaves your device depends on the embedding and chat models you choose.
+
+<EnglishWalkthrough name="index-folders" title="Index local notes and trace an answer to its source files">
+  With an embedding model configured, index the **Training Notes** folder. Ask why deleting a Linux log file might leave disk space in use, then check the answer against the two passages OpenDesk cites.
+</EnglishWalkthrough>
+
+## Principle of Operation
+
+The intelligent file system executes the following process for each scanned directory:
+
+1. **Scan**: Traverse directories based on include/exclude patterns and listen for file changes;
+2. **Parsing**: Extracts document body (supports `.txt`, `.md`, `.pdf`, `.doc/docx`, `.ppt/pptx`, `.xls/xlsx`, `.odt/.ods`, `.csv`, `.json`, `.yaml`, `.xml`, `.html`, `.css`, `.js/.ts` formats);
+3. **Vectorization**: Convert text snippets into vectors using the vector embedding model you configured;
+4. **Index**: Metadata and vectors are written to the local index library.
+
+After that, the agent can call the "Semantic Search" tool in the conversation to find relevant file snippets based on meaning rather than keywords. Without an embedding model, OpenDesk uses **basic indexing**. You can still find files by name or title.
+
+## Configure Default Vector Embedding Model
+
+Refer to the steps in [Initialization Configuration](/en/docs/introduction/config/) to configure the default vector embedding model.
+
+## Configure the desktop client
+
+1. Click on the bottom-left toolbar item `File System` to enter the Intelligent File System page.
+2. In the file tree, **check the folders you want AI to understand**, and checking them makes them data sources; no further action is required.
+3. At the top of the page, the status (Not Configured / Starting / Running / Query Mode) and index mode (Full Index / Base Index) are displayed in real time, along with the scan progress for each data source (e.g., "Scanning · 1200 / 5000 files").
+
+The current **workspace will be automatically included** in the index scope and cannot be removed here; please switch workspaces by going back to the main page.
+
+You can also manage these data sources on a daily basis:
+
+| Operations | Explanation |
+| --- | --- |
+| Pause / Continue Scan | Temporarily stop scanning a specific directory without affecting existing indexes. |
+| Scan new files immediately | Manually trigger an incremental scan without waiting for the automatic polling |
+| Remove scan path | Stop indexing this directory; your files will not be deleted. |
+| Reset Intelligent File System | Clear all established AI file indexes and then re-index. |
+
+## Search your local documents
+
+After the configuration is completed, no special syntax is required; simply ask your question, and the agent will automatically invoke semantic search.
+
+```
+Find the project budget document and summarize its main points.
+```
+
+```
+Find the login requirements in my local product documents.
+```
+
+To limit the search scope, you can first select specific directories on the file system page, or specify the folder path in your question.
+
+## FAQ
+
+**Why does OpenDesk say the embedding model is missing or unavailable?**
+
+Semantic search is unavailable; the system is in basic indexing mode. After configuring a 1024-dimensional vector embedding model as per the previous setup, the index will automatically rebuild.
+
+**Some files are not semantically understood?**
+
+Files that are too large or not suitable for parsing (such as scanned PDFs) will not generate semantic indexes but can still be found via the file name. The page will notify you with "N files cannot be understood."
+
+**Prompt "Semantic Understanding Reached Current Device Limit"?**
+
+Local vector capacity is limited. New files will continue to be recorded in the file list, and existing semantic results are still searchable. Unimportant scan directories can be removed to free up capacity.
+
+**What happens if I change the embedding model?**
+
+Changing the embedding model automatically rebuilds the index. During the reindexing, some files may temporarily have only basic indexing.
+
+**Will the file contents be uploaded?**
+
+If you use a remote embedding service, it receives filenames and selected passages during indexing and your query text during search. A remote chat model may also receive relevant passages with your question. Check both service endpoints before adding folders that contain sensitive information.

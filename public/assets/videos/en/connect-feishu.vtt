@@ -1,0 +1,28 @@
+WEBVTT
+
+00:00:00.080 --> 00:00:04.900
+Ask OpenDesk to connect to Feishu and
+request a code to create a bot.
+
+00:00:05.080 --> 00:00:08.900
+Press Enter. OpenDesk loads the
+channel management skill.
+
+00:00:09.080 --> 00:00:12.821
+In this session, the Feishu
+plugin is already enabled.
+
+00:00:12.821 --> 00:00:14.900
+OpenDesk requests a QR code.
+
+00:00:15.080 --> 00:00:19.900
+Use Feishu on your phone to scan the code
+in your own terminal. This one is hidden.
+
+00:00:20.080 --> 00:00:24.900
+On the screen illustrated here, enter a
+name for your bot and tap Create.
+
+00:00:25.080 --> 00:00:28.900
+Restart OpenDesk and check for the
+Feishu connection indicator.

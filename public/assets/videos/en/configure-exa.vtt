@@ -1,0 +1,32 @@
+WEBVTT
+
+00:00:00.080 --> 00:00:03.900
+Ask OpenDesk to make Exa your
+default web search engine.
+
+00:00:04.080 --> 00:00:07.900
+Press Enter to load the
+search configuration skill.
+
+00:00:08.080 --> 00:00:12.900
+OpenDesk checks the current
+settings and asks for an API key.
+
+00:00:13.080 --> 00:00:16.900
+You can get a key from the Exa
+dashboard. Keep it private.
+
+00:00:17.080 --> 00:00:21.900
+This demonstration uses a placeholder
+key and skips the actual search.
+
+00:00:22.080 --> 00:00:25.900
+Submit the request.
+OpenDesk saves the settings.
+
+00:00:26.080 --> 00:00:28.134
+Check that Exa is the default.
+
+00:00:28.134 --> 00:00:31.900
+Use a valid key and start a new
+session before searching.

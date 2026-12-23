@@ -49,10 +49,8 @@ opendesk serve --mode acp
 
 在终端中直接运行 `opendesk serve --mode acp`，如果光标停住、没有报错输出，说明服务已就绪（ACP 客户端接入后消息会在 stdin/stdout 中流动）。按 `Ctrl+C` 退出。
 
-:::note[📷 截图占位]
-**待补充图片**：ACP 模式架构示意图——VS Code / Zed 等 ACP 客户端通过子进程 stdin/stdout（NDJSON JSON-RPC）与 OpenDesk Agent 进程通信，图中标注 `initialize` → `session/new` → `session/prompt` → `session/update` 的消息流。
-建议路径：`src/assets/images/dev/acp/architecture.png`
-:::
+{/* **待补充图片**：ACP 模式架构示意图——VS Code / Zed 等 ACP 客户端通过子进程 stdin/stdout（NDJSON JSON-RPC）与 OpenDesk Agent 进程通信，图中标注 `initialize` → `session/new` → `session/prompt` → `session/update` 的消息流。
+建议路径：`src/assets/images/dev/acp/architecture.png` */}
 
 ## 协议能力（initialize）
 
@@ -200,10 +198,8 @@ prompt 必须至少包含一段文本，否则返回 invalid params。
 
 客户端返回 `cancelled`（例如用户关闭弹窗或发送 `session/cancel`）时按拒绝处理。工具信息中包含 `title`（如 `WriteFile: 写入 文件`）、`kind`、`locations` 与 `rawInput`（含待授权的资源列表和可记住的前缀选项），客户端可以直接渲染。
 
-:::note[📷 截图占位]
-**待补充截图**：VS Code 中 OpenDesk 的权限请求弹窗（含 Allow once / Always allow / Reject 三个按钮）。
-建议路径：`src/assets/images/dev/acp/permission-prompt.png`
-:::
+{/* **待补充截图**：VS Code 中 OpenDesk 的权限请求弹窗（含 Allow once / Always allow / Reject 三个按钮）。
+建议路径：`src/assets/images/dev/acp/permission-prompt.png` */}
 
 ## 交互式表单（elicitation）
 
@@ -212,10 +208,8 @@ prompt 必须至少包含一段文本，否则返回 invalid params。
 - **AskUser**：Agent 向用户提出选择题/表单问题（例如需要用户在多个方案间做出选择时）
 - **退出计划模式（ExitPlanMode）**：Plan 模式下 Agent 提交计划等待用户确认，确认后可一键切换到 `standard`（标准模式执行）或 `solo`（效率模式执行），OpenDesk 随后推送 `current_mode_update`
 
-:::note[📷 截图占位]
-**待补充截图**：VS Code 中 Plan 模式的计划确认表单（展示计划摘要与"标准模式执行 / 效率模式执行 / 保持计划"选项）。
-建议路径：`src/assets/images/dev/acp/exit-plan-mode.png`
-:::
+{/* **待补充截图**：VS Code 中 Plan 模式的计划确认表单（展示计划摘要与"标准模式执行 / 效率模式执行 / 保持计划"选项）。
+建议路径：`src/assets/images/dev/acp/exit-plan-mode.png` */}
 
 ## 已知限制
 

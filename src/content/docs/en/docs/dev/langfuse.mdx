@@ -1,0 +1,254 @@
+---
+navGroup: Tracing and debugging
+sidebar:
+  order: 43
+title: Trace requests with Langfuse
+description: Configure Langfuse tracing in Desktop and the CLI to monitor model requests and tool calls.
+---
+
+OpenDesk includes built-in support for [Langfuse](https://langfuse.com/) tracing. This guide shows how to connect Desktop and the CLI to Langfuse Cloud or a self-hosted instance and inspect model requests, tool calls, and other agent activity.
+
+## What is Langfuse?
+
+Langfuse is an open-source engineering platform for LLMs, focused on ensuring the observability and analysis of AI applications. Its core capabilities include:
+
+- **Tracing**: Each execution of the agent is recorded as a trace. Internal processes such as model requests and tool calls are organized into a tree structure, where model requests are referred to as “Generations”, while tool calls are referred to as “Tool Observations”.
+- **Cost and latency analysis**: Automatically calculates token usage, costs, and processing time based on the model.
+- **Evaluation and Dataset**: Supports scoring of traces and creation of evaluation datasets.
+- **Prompt Management**: Centralized management and versioning of Prompts.
+
+Langfuse provides official cloud services, and also supports Docker self-hosting. Data can be kept entirely locally.
+
+OpenDesk creates one OpenTelemetry `NodeTracerProvider` per process. The `@langfuse/otel` package supplies a `LangfuseSpanProcessor` that consumes Langfuse observations. Filters route Langfuse observations and ordinary OTel spans to their respective endpoints, so you can enable both without duplicating data.
+
+## Prepare the Langfuse service
+
+### Method 1: Use Langfuse Cloud services
+
+Register and log in to [Langfuse Cloud](https://cloud.langfuse.com). Create an Organization and a Project. Then, in **Project Settings → API Keys**, generate a pair of API keys: a public key starting with `pk-lf-`, and a private key starting with `sk-lf-`.
+
+### Method 2: Hosting using Docker
+
+It is recommended by Langfuse to use Docker Compose for deployment, with Postgres serving as the storage backend.
+
+```bash
+git clone https://github.com/langfuse/langfuse.git
+cd langfuse
+docker compose up -d
+```
+
+After the process is completed, access the Langfuse UI at http://localhost:3000. Follow the instructions to register an administrator account and create a project. Also, generate an API Key in **Project Settings → API Keys**.
+
+{/* **Screenshots are pending:** On the **API Keys** page of the Langfuse project settings, you can see the interfaces for generating the Public Key (`pk-lf-...`) and Secret Key (`sk-lf-...`).
+Suggested path: `src/assets/images/langfuse/api-keys.png` */}
+
+### Verifying the status of the service running.
+
+Langfuse provides health check endpoints that can be accessed from both cloud services and self-managed services.
+
+```bash
+curl https://cloud.langfuse.com/api/public/health
+# {"status":"OK","version":"4.30.0"}
+```
+
+:::tip[Please replace the self-managed service with your deployment address.]
+In the configuration below, `base_url` refers to the **root address** of the Langfuse service (e.g., `https://cloud.langfuse.com` or `http://localhost:3000`). There is no need to concatenate paths like `/api/public/...`. OpenDesk will automatically use the correct reporting interface.
+:::
+
+## Configuring Langfuse in OpenDesk
+
+The configuration for Langfuse is stored under the `setting.json` section in `telemetry.langfuse`. OpenDesk integrates Langfuse with OpenTelemetry, allowing for differentiation through protocol types. Both the OpenDesk CLI and the desktop version support the configuration settings of Langfuse.
+
+### Configuring in the OpenDesk desktop interface
+
+In the OpenDesk desktop interface, you can configure endpoints by selecting **Settings → Monitoring Settings**. There is no need to manually edit the JSON files.
+
+**Instructions:**
+
+1. Open the OpenDesk desktop interface. In the toolbar at the bottom left corner, click on the “Settings” icon to enter the **Settings** interface.
+2. Select **General Settings**, then scroll down to find **Telemetry Settings** at the bottom of the page.
+3. Click **Add Endpoint**, then select `Langfuse` as the protocol. The form will be populated with Langfuse fields accordingly.
+   - **Service Address**: The root address of the Langfuse service (e.g., `https://cloud.langfuse.com`). If left empty, the official cloud service will be used by default.
+   - **Public Key / Private Key**: Paste the Project API Key here.
+   - **Export Mode**: `batched` (Batch mode) or `immediate` (Immediate mode). Please refer to the description in the field below for more details.
+4. Enable **This endpoint**, and save the configuration. The changes will take effect immediately, without the need to restart the application.
+
+{/* **Screenshots are pending:** In the desktop interface, go to “Settings → General Settings → Telemetry Settings”. Then, switch the protocol to “Langfuse”, and check the endpoint details (including service address, public key, private key, export mode, etc.).
+Suggested path: `src/assets/images/langfuse/guiconfig.png` */}
+
+When you save the settings, OpenDesk closes the old endpoints, flushes pending data, and reinitializes telemetry with the new configuration. No restart is required.
+
+### Configuring in OpenDesk CLI
+
+After launching the OpenDesk CLI, enter `/config` to access the configuration page. Select **Telemetry Settings** to open it:
+
+- Use `+ Add Endpoint` to add an endpoint. Select `langfuse` as the protocol.
+- Enter the service address, public key, private key, export mode, and batch sending parameters.
+- Select an existing endpoint that can be edited or deleted.
+- Automatically reloads the file after saving
+
+{/* **Screenshots to be added:** CLI `/config` → Protocol selection in “Telemetry Settings”. Add or edit the endpoint form for “langfuse”.
+Suggested path: `src/assets/images/langfuse/cliconfig.png` */}
+
+### Directly edit setting.json to add configurations.
+
+In the `configuration` directory of OpenDesk, edit the `setting.json` file. Add the `telemetry.langfuse` field to it:
+
+```json
+{
+  "telemetry": {
+    "langfuse": {
+      "endpoints": [
+        {
+          "name": "Langfuse Cloud",
+          "protocol": "langfuse",
+          "enabled": true,
+          "base_url": "https://cloud.langfuse.com",
+          "public_key": "pk-lf-...",
+          "secret_key": "sk-lf-...",
+          "export_mode": "batched",
+          "flush_at": 50,
+          "flush_interval_seconds": 5
+        }
+      ],
+      "environment": "development",
+      "max_payload_chars": 20000
+    }
+  }
+}
+```
+
+Description of endpoint fields:
+
+| Fields | Description | Default value |
+| --- | --- | --- |
+| `name` | Endpoint name, used to identify elements in the interface | Empty strings |
+| `protocol` | Telemetry protocol. The endpoint of Langfuse is defined as `langfuse`. | `langfuse` |
+| `enabled` | Should this endpoint be enabled? | `false` |
+| `base_url` | The root address of the Langfuse service. Any unnecessary `/` characters at the end will be automatically removed. | Use `https://cloud.langfuse.com` if it is empty. |
+| `public_key` | Project public keys (starting with `pk-lf-`) | Empty strings |
+| `secret_key` | Project private key (starting with `sk-lf-`) | Empty strings |
+| `export_mode` | Export mode: `batched` (batch mode) or `immediate` (send individually immediately) | `batched` |
+| `flush_at` | The total number of Spans that have been accumulated before sending in batches under the “batched” mode. | `50` |
+| `flush_interval_seconds` | Maximum waiting time in seconds for batch sending in “batched” mode | `5` |
+
+`environment` and `max_payload_chars` are configuration settings shared by all endpoints. These settings can be configured via `setting.json` or environment variables only; they are not displayed in the GUI/TUI interface.
+
+| Fields | Description | Default value |
+| --- | --- | --- |
+| `environment` | Environment identifier, added to each Langfuse record. This allows for easy identification of development/production environments in the UI. | `development` |
+| `max_payload_chars` | The maximum number of characters for a single string field (such as input, output, tool results, etc.). Characters beyond this limit will be truncated. | `20000` |
+
+:::caution[The public key and private key must be entered together.]
+OpenDesk initializes the endpoint only when `enabled` is `true` and both the public and secret keys are present. Otherwise it skips the endpoint and sends no data.
+:::
+
+### Configuring through environment variables
+
+In addition to configuration files, Langfuse also supports injecting endpoints through environment variables. This feature is particularly useful in scenarios involving continuous integration and containerized deployment.
+
+| Environment variables | Meaning |
+| --- | --- |
+| `LANGFUSE_ENABLED` | Enable the endpoint configured through environment variables. Accepted true values: (`true`, `1`, `on`, `yes`) |
+| `LANGFUSE_BASE_URL` | Langfuse service address for environment variable endpoints |
+| `LANGFUSE_PUBLIC_KEY` | Public key of the project on the environment variable endpoint |
+| `LANGFUSE_SECRET_KEY` | Private key of the environment variable endpoint project |
+| `LANGFUSE_EXPORT_MODE` | Export mode for the endpoint configured through environment variables (`immediate`/`batched`) |
+| `LANGFUSE_FLUSH_AT` | Number of spans to collect before sending a batch from this endpoint. |
+| `LANGFUSE_FLUSH_INTERVAL` | Maximum time in seconds this endpoint waits before sending a batch |
+| `LANGFUSE_TRACING_ENVIRONMENT` | Running environment identifier, with higher priority than `LANGFUSE_ENVIRONMENT`. |
+| `LANGFUSE_ENVIRONMENT` | Runtime environment label |
+| `LANGFUSE_MAX_PAYLOAD_CHARS` | Maximum number of characters for a single string field |
+
+```bash
+export LANGFUSE_ENABLED=true
+export LANGFUSE_BASE_URL=http://localhost:3000
+export LANGFUSE_PUBLIC_KEY=pk-lf-...
+export LANGFUSE_SECRET_KEY=sk-lf-...
+opendesk
+```
+
+The environment variable endpoint and the configuration file endpoint work together. When `LANGFUSE_ENABLED=true` is set, and both the public key and private key are available, OpenDesk creates a separate endpoint called `environment`. When `LANGFUSE_ENABLED=false` is set, only the environment variable endpoint is disabled; the configuration file endpoint remains active. If the base_url + public_key values of both endpoints are identical, then initialization will occur only once.
+
+:::note[OpenDesk automatically parses environment variables.]
+OpenDesk reads the variables in the table and passes their values explicitly to the SDK. SDK fallback names such as `LANGFUSE_BASEURL` do not apply to these settings. The SDK may read other process variables directly, including `LANGFUSE_TIMEOUT`, `LANGFUSE_RELEASE`, and `LANGFUSE_MEDIA_UPLOAD_ENABLED`. Their behavior depends on the SDK version and falls outside OpenDesk’s supported configuration.
+:::
+
+### Data isolation between Langfuse and OpenTelemetry endpoints
+
+Langfuse and OTel are independent systems, and can be enabled simultaneously. Both types of data are automatically isolated using Span filters within the shared OTel Provider.
+
+- Observations created using Langfuse SDK (agent-related data) are only sent to Langfuse endpoints.
+- OpenDesk sends ordinary OTel spans such as `llm.http_request`, `hook.*`, and `startup.*` only to OTLP endpoints.
+
+Therefore, the same data will not be reported twice to both types of backends. There is also no possibility of Langfuse endpoints receiving data in OTLP format. The specific coverage of each type of telemetry is described in the next section.
+
+## Data structures in Langfuse
+
+In OpenDesk, Langfuse only records data related to **agent-related operations** (conversation rounds, model requests, tool calls). It does not record underlying technical details such as startup time or HTTP request specifics. These aspects are covered by OTel; for more information, see [OTel’s comprehensive monitoring capabilities](/en/docs/dev/otel/#span-level-and-coverage-area).
+
+Langfuse groups observations for a single conversation turn into the following tree.
+
+```
+task.turn                              Trace: one conversation turn
+└── session.llm.ai.streamText          Observation: AI SDK streaming call
+    └── session.llm.ai.streamText.doStream
+        ├── LLM.__call                 Generation: one model request
+        └── <tool name>                Tool observation: one tool call
+```
+
+- `task.turn` (Trace): Records the input of tasks during each round, their final outputs, workspace paths, models and providers involved, as well as the execution results.
+- `session.llm.ai.streamText` / `doStream`: Indicates the level of the AI SDK’s streaming calls.
+- `LLM.__call`: Records the model input, output, model name, and token usage.
+- **Tool Details**: Record the tool name, parameters, results, status, and invocation ID.
+
+All input and output fields are limited by the `max_payload_chars` parameter. Any content that exceeds this limit will be truncated. Each piece of data also carries an `environment` identifier.
+
+:::note[Behavior when using myagent as the provider]
+When the task’s model provider is `myagent`, OpenDesk skips its own `LLM.__call` generation to avoid duplicating model data recorded downstream by OpenCode. It still records the `task.turn` trace and tool observations.
+:::
+
+## View traces in Langfuse.
+
+After the configuration is completed, start OpenDesk and engage in conversation with the Agent. Each conversation is recorded as a trace and sent to Langfuse.
+
+1. Open Langfuse UI. The cloud service can be accessed via `https://cloud.langfuse.com`, while the self-hosted version can be accessed using `http://localhost:3000`.
+2. Enter the **Traces** page of the project. You can filter results by `Environment` (e.g., `development`).
+3. Click on any trace to view the complete observation tree. Expand `LLM.__call` to see the model’s input and output values, as well as the amount of tokens used. Expand the “Observation” section to learn more about the tool’s parameters and results.
+4. In panels such as **Cost Analytics**, you can count the token consumption and costs based on model and time dimensions.
+
+{/* **Screenshots are pending:** In Langfuse UI, the “Trace Details” page displays the observation tree for the following sequences: `task.turn → session.llm.ai.streamText → doStream → LLM.__call / tools`.
+Suggested path: `src/assets/images/langfuse/trace-hierarchy.png` */}
+
+## Current restrictions
+
+The following restrictions are based on the current telemetry architecture. They can be used as a reference when troubleshooting issues related to data discrepancies:
+
+1. Auxiliary requests such as task naming and termination decisions are sent via `LLM.ask()`. These requests only generate OTel Span data, and do not generate any Generation data within Langfuse.
+2. Langfuse currently does not support the instrumentation of common technical operations. Therefore, technical details such as the duration of `hook.*` operations and HTTP requests are only available in OTel.
+3. Task naming runs asynchronously and can start before the current `task.turn` trace exists. In that case, the naming request is not associated with any trace.
+
+## Common problems
+
+Q: I have configured the endpoint, but I can’t see any data in Langfuse. What should I do?
+
+1. Verified that the Langfuse service is accessible: `curl https://cloud.langfuse.com/api/public/health` (For self-hosted instances, please replace this URL with your own service address).
+2. Ensure that the public key and private key are paired and originate from the same project. Set `base_url` to specify the root address of the service; do not include paths like `/api/public` when configuring this parameter.
+3. Check whether there is an entry “Langfuse tracing endpoint initialized” in the OpenDesk logs.
+4. Confirm that the enable switch for the endpoint is turned on. You can check this in the telemetry settings interface on the desktop or via CLI.
+
+Q: What protocol should be selected in the telemetry settings?
+
+If you are concerned with agent-related business metrics such as model requests, tool calls, token usage, and cost analysis, then choose **Langfuse**. If you are interested in evaluating process startup time, HTTP request details, hook execution times, and other technical aspects, or if you need to integrate with OTLP backends like Jaeger, then choose **OpenTelemetry**. Both options can be enabled simultaneously without overlap.
+
+Q: Is it possible to report data to multiple Langfuse projects at the same time?
+
+Yes. Multiple endpoints can be configured in the `endpoints` array. Each endpoint corresponds to a separate `LangfuseSpanProcessor`. Endpoints with identical `base_url + public_key` values will only be initialized once.
+
+Q: How to choose between the “batched” and “immediate” export modes?
+
+The `batched` mode allows for batch uploading based on the number of items specified in `flush_at` and the time interval in `flush_interval_seconds`. This approach reduces network overhead, making it the default recommended method. The `immediate` mode involves sending each item individually, offering the highest level of real-time responsiveness. It’s suitable for debugging purposes and scenarios with low traffic levels.
+
+Q: Does configuration require a restart?
+
+After the configuration is saved in both GUI and TUI modes, a hot restart will be performed automatically, eliminating the need for a restart. However, if the `setting.json` file is manually modified, it is necessary to restart OpenDesk for the changes to take effect.

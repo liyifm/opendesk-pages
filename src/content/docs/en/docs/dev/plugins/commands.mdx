@@ -1,0 +1,293 @@
+---
+navGroup: Plugin development
+sidebar:
+  order: 58
+title: Register custom commands
+description: "Register plain-text or structured parameter commands with OpenDesk using ctx.commands.register."
+---
+
+Plugins can expose their capabilities as directly executable commands. Registered commands can be invoked from the following entry points:
+
+- CLI: `opendesk plugins run <command name> [parameters...]`
+- TUI: Enter `/command_name [parameters...]`
+- GUI: Enter `/command_name [parameters...]` in the chat input field, and the command will appear in the `/` completion list.
+
+The Command protocol supports two types of parameters:
+
+- **Text Mode**: The `args` parameter is not declared. All content after the command is passed as a single string to the callback. No type conversion or validation is performed.
+- **Structured mode**: Declare `args(command)` and use the Commander-style methods `argument()`, `option()`, and `requiredOption()` to define the inputs. OpenDesk parses and validates the arguments, then passes the resulting object to the callback.
+
+## Naming conventions
+
+The plugin should only contain the local command name. The name must be in lowercase kebab-case, and can only contain lowercase letters, numbers, and `-`. It must also start with a letter:
+
+```text
+deploy
+deploy-production
+```
+
+The following names are invalid:
+
+```text
+Deploy          # Containing uppercase letters
+deploy_status   # Contains underscores
+team.deploy     # Containing dots
+```
+
+OpenDesk will automatically add a plugin ID namespace to the command. For example, if the plugin ID is `release-tools` and the local name is `deploy`,
+The full command name is:
+
+```text
+release-tools.deploy
+```
+
+Set `name` to `deploy`. OpenDesk supplies the `release-tools.` prefix.
+
+## CommandDefinition
+
+| Field | Type | Required fields | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | Yes | The local command name in lowercase kebab-case format. |
+| `description` | `string` | Yes | Instructions for the command will be displayed in both the command list and the completion menu. |
+| `args` | `(command) => void` | No | Structured parameter definitions; uses plain text format when omitted |
+| `execute` | `function` | Yes | The callback function executed after parameter parsing is successful |
+
+### PluginCommandContext
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `taskId` | `string`, optional | TUI/GUI current active task ID; remains empty if there are no active tasks for independent CLI commands. |
+| `workspace` | `string`, optional | Current workspace path |
+| `abort` | `AbortSignal` | Signal to stop the current task or command |
+
+`execute` can return `undefined`, a `string`, or an object containing an optional `title` and a required `output` field:
+
+```ts
+type PluginCommandResult =
+    | void
+    | string
+    | { title?: string; output: string };
+```
+
+By default, the CLI only outputs strings or `output`. In the TUI/GUI interface, `title` is used as the display title. However, `title` does not constitute part of the actual output of the command.
+
+## Text mode
+
+To register a plain-text command, simply omit the `args` parameter.
+
+```ts
+import { definePlugin } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+    id: 'text-commands',
+    capabilities: ['command'],
+    setup(ctx) {
+        return ctx.commands.register({
+            name: 'echo',
+            description: 'Echo all text after the command',
+            execute(args, context) {
+                return {
+                    title: 'Command input',
+                    output: JSON.stringify(
+                        {
+                            text: args,
+                            workspace: context.workspace ?? null
+                        },
+                        null,
+                        2
+                    )
+                };
+            }
+        });
+    }
+});
+```
+
+Call:
+
+```bash
+opendesk plugins run text-commands.echo hello "OpenDesk command"
+```
+
+```text
+/text-commands.echo hello "OpenDesk command"
+```
+
+A plain-text callback receives one string. Use structured mode if you need an argument array to be parsed into fields, or want OpenDesk to validate argument counts, types, or option names.
+
+## Structured mode
+
+Use the same Commander parameter syntax as used in the main OpenDesk CLI in `args(command)`:
+
+- `argument('<name>')`: Required positional argument.
+- `argument('[name]')`: Optional positional parameter;
+- `argument('<names...>')` or `argument('[names...]')`: A variadic positional argument must be the last positional argument.
+- `option('--name <value>')` takes a value.
+- `option('--force')` defines a boolean switch.
+- `requiredOption('--token <value>')`: Options that are required.
+
+```ts
+import { definePlugin } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+    id: 'release-tools',
+    capabilities: ['command'],
+    setup(ctx) {
+        return ctx.commands.register({
+            name: 'deploy',
+            description: 'Deploy the project',
+            args(command) {
+                command
+                    .argument('<environment>', 'Target environment')
+                    .argument('[targets...]', 'Optional deployment targets')
+                    .requiredOption('--owner <name>', 'Release owner')
+                    .option('-r, --repeat <count>', 'Number of entries to generate', {
+                        type: 'number',
+                        defaultValue: 1
+                    })
+                    .option('-f, --force', 'Force deployment')
+                    .option('--format <format>', 'Output format', {
+                        choices: ['text', 'json'],
+                        defaultValue: 'text'
+                    });
+            },
+            execute(args, context) {
+                const targets = Array.isArray(args.targets) ? args.targets.map(String) : [];
+                const repeat = Number(args.repeat);
+                const entries = Array.from({ length: repeat }, (_, index) => ({
+                    sequence: index + 1,
+                    environment: args.environment,
+                    target: targets[index % Math.max(targets.length, 1)] ?? 'default',
+                    owner: args.owner,
+                    force: args.force === true
+                }));
+
+                return {
+                    title: 'Deployment result',
+                    output: JSON.stringify(
+                        {
+                            ...args,
+                            workspace: context.workspace ?? null,
+                            entries
+                        },
+                        null,
+                        2
+                    )
+                };
+            }
+        });
+    }
+});
+```
+
+Call:
+
+```bash
+opendesk plugins run release-tools.deploy production windows linux --owner Alice --repeat 3 --force --format json
+```
+
+The callback will receive flat, structured parameter objects.
+
+```ts
+{
+    environment: 'production',
+    targets: ['windows', 'linux'],
+    owner: 'Alice',
+    repeat: 3,
+    force: true,
+    format: 'json'
+}
+```
+
+`type: 'number'` converts command-line text to a `number`. Use `choices` to restrict accepted values. An omitted boolean option is `false`. Declared defaults are included in the parsed result.
+
+## Parsing and error handling
+
+Define structured arguments when registering the command. Each invocation uses a fresh Commander parser. The CLI passes its argument array directly. The TUI and desktop app split the input, respecting quotes, before passing the arguments to the same parser.
+
+The following situations can lead to parsing failures:
+
+- Required position parameters are missing.
+- A required option declared with `requiredOption()` was omitted.
+- Unknown options or options have missing values.
+- A numeric argument is not a finite number.
+- The supplied value is not in `choices`.
+- Duplicates in field names defined in the parameters, or conflicts in option flags.
+
+The `execute` method is not called during parsing failures.
+
+- The CLI outputs errors and usage information to the terminal, and terminates with a non-zero status.
+- TUI displays errors and usage information on the text page.
+- The GUI will display the error message via notifications, while retaining the input data for retrying after any corrections are made.
+
+Structured command support:
+
+```bash
+opendesk plugins run release-tools.deploy --help
+```
+
+`--help` will output automatically generated usage and parameter descriptions, without invoking plugin callbacks.
+
+The global parameters of OpenDesk should be placed before `plugins`.
+
+```bash
+opendesk --workspace D:/project plugins run release-tools.deploy production --owner Alice
+```
+
+The plugin command parses the arguments following its name. If a plugin option shares a name with an OpenDesk global option, use `--` to end OpenDesk option parsing explicitly.
+
+```bash
+opendesk --workspace D:/project plugins run release-tools.deploy production --owner Alice -- --workspace staging
+```
+
+## Does not rely on SDKs
+
+The plugin entry does not require the import of the SDK. As long as the objects exported during runtime conform to the same contract, plain text or structured commands can be registered directly.
+
+```js
+export default {
+    id: 'plain-commands',
+    capabilities: ['command'],
+    setup(ctx) {
+        return ctx.commands.register({
+            name: 'deploy',
+            description: 'Deploy a project using structured arguments',
+            args(command) {
+                command
+                    .argument('<environment>', 'Target environment')
+                    .option('--dry-run', 'Check without deploying')
+                    .option('--count <number>', 'Deployment count', {
+                        type: 'number',
+                        defaultValue: 1
+                    });
+            },
+            execute(args) {
+                return `environment=${args.environment}, dryRun=${args.dryRun}, count=${args.count}`;
+            }
+        });
+    }
+};
+```
+
+When not relying on the SDK, there is no compilation-time type checking. However, the parameter syntax, validation, and callback behaviors remain the same as those in the SDK version.
+
+## Registration and Release
+
+`ctx.commands.register()` returns `PluginRegistration`. When a plugin is disabled, reloaded, or the host exits, OpenDesk will automatically release it.
+To remove the command earlier, save the returned registration and call its `dispose()` method.
+
+```ts
+const registration = ctx.commands.register({
+    name: 'temporary',
+    description: 'Temporary command',
+    execute: () => 'ok'
+});
+
+await registration.dispose();
+```
+
+To view the currently loaded commands via CLI:
+
+```bash
+opendesk plugins commands
+```

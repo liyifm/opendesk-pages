@@ -1,0 +1,43 @@
+WEBVTT
+
+00:00:00.080 --> 00:00:03.490
+Ask OpenDesk to find three AI agent
+
+00:00:03.490 --> 00:00:06.900
+announcements from 2025,
+with dates and links.
+
+00:00:07.080 --> 00:00:10.900
+OpenDesk searches the web
+and checks the sources.
+
+00:00:11.080 --> 00:00:15.900
+While it works, ask it to save
+the results as a CSV file.
+
+00:00:16.080 --> 00:00:20.900
+Include the date, title, summary,
+and source link for each item.
+
+00:00:21.080 --> 00:00:23.675
+Review the three
+announcements in the table.
+
+00:00:23.675 --> 00:00:25.900
+The follow-up request is queued below.
+
+00:00:26.080 --> 00:00:29.900
+OpenDesk writes the table to a
+file in the current workspace.
+
+00:00:30.080 --> 00:00:32.900
+It checks that all three
+rows can be read back.
+
+00:00:33.080 --> 00:00:36.900
+Open the panel and find the
+new file under Workspace.
+
+00:00:37.080 --> 00:00:40.900
+Select the CSV file to preview
+its header and three rows.

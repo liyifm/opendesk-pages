@@ -2,6 +2,8 @@
 import { Image } from 'astro:assets';
 import { site } from '../config/site';
 import SiteSearch from './header/SiteSearch.astro';
+import DocsLanguage from './header/DocsLanguage.astro';
+import { pageLocale } from '../lib/docs-locale.mjs';
 import ThemeToggle from './header/ThemeToggle.astro';
 import cliLogo from '../assets/images/cli-logo.png';
 
@@ -10,13 +12,22 @@ interface Props {
 }
 
 const { variant = 'default' } = Astro.props;
-const navItems = site.nav;
+const path = Astro.url.pathname;
+const en = pageLocale(path) === 'en';
+const preferDocs = !/^\/(en\/)?docs\//.test(path) && !en;
+const navItems = en ? [
+  { label: 'Home', href: '/en/', activePath: '/en/' },
+  { label: 'User guide', href: '/en/docs/', activePath: '/en/docs/' },
+  { label: 'Developer guide', href: '/en/docs/dev/', activePath: '/en/docs/dev/' },
+  { label: 'Use cases', href: '/en/gallery/', activePath: '/en/gallery/' },
+  { label: 'Downloads', href: '/en/download/', activePath: '/en/download/' },
+] : site.nav;
 ---
 
-<site-header-menu transition:persist="site-header">
+<site-header-menu>
   <header class:list={['site-header', variant === 'landing' && 'site-header--landing']}>
     <div class="site-header__inner">
-      <a class="site-brand" href="/" aria-label="OpenDesk">
+      <a class="site-brand" href={en ? '/en/' : '/'} aria-label="OpenDesk">
         <Image src={cliLogo} alt="" width="148" height="34" />
         <span>{site.title}</span>
       </a>
@@ -24,7 +35,7 @@ const navItems = site.nav;
         <SiteSearch />
       </div>
       <div class="site-header__right">
-        <button type="button" class="site-menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="site-mobile-menu" aria-label="打开导航菜单">
+        <button type="button" class="site-menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="site-mobile-menu" aria-label={en ? 'Open navigation' : '打开导航菜单'} data-open={en ? 'Open navigation' : '打开导航菜单'} data-close={en ? 'Close navigation' : '关闭导航菜单'}>
           <span></span>
           <span></span>
           <span></span>
@@ -40,6 +51,7 @@ const navItems = site.nav;
                   data-nav-link
                   data-nav-external={item.external ? 'true' : undefined}
                   data-nav-active={item.activePath}
+                  data-prefer-docs={preferDocs && item.href.startsWith('/docs/') || undefined}
                 >
                   {item.label}
                 </a>
@@ -56,11 +68,14 @@ const navItems = site.nav;
             ))
           }
           <div class="site-nav__item site-nav__item--external">
-            <a href={site.repoUrl} target="_blank" rel="noreferrer" data-nav-link data-nav-external="true">开源仓库</a>
+            <a href={site.repoUrl} target="_blank" rel="noreferrer" data-nav-link data-nav-external="true">{en ? 'Repository' : '开源仓库'}</a>
           </div>
         </nav>
         <div class="site-actions">
-          <ThemeToggle />
+          <div class="site-preferences">
+            <DocsLanguage />
+            <ThemeToggle />
+          </div>
         </div>
       </div>
       <div id="site-mobile-menu" class="site-mobile-menu" data-mobile-menu hidden>
@@ -75,6 +90,7 @@ const navItems = site.nav;
                   data-nav-link
                   data-nav-external={item.external ? 'true' : undefined}
                   data-nav-active={item.activePath}
+                  data-prefer-docs={preferDocs && item.href.startsWith('/docs/') || undefined}
                 >
                   {item.label}
                 </a>
@@ -91,11 +107,14 @@ const navItems = site.nav;
             ))
           }
           <div class="site-mobile-tabs__item site-mobile-tabs__item--external">
-            <a href={site.repoUrl} target="_blank" rel="noreferrer" data-nav-link data-nav-external="true">代码仓</a>
+            <a href={site.repoUrl} target="_blank" rel="noreferrer" data-nav-link data-nav-external="true">{en ? 'Repository' : '代码仓'}</a>
           </div>
         </nav>
         <div class="site-mobile-menu__actions">
-          <ThemeToggle />
+          <div class="site-preferences">
+            <DocsLanguage />
+            <ThemeToggle />
+          </div>
         </div>
       </div>
     </div>
@@ -117,15 +136,15 @@ const navItems = site.nav;
       const close = () => {
         menu.hidden = true;
         button.setAttribute('aria-expanded', 'false');
-        button.setAttribute('aria-label', '打开导航菜单');
+        button.setAttribute('aria-label', button.dataset.open);
       };
       const open = () => {
         menu.hidden = false;
         button.setAttribute('aria-expanded', 'true');
-        button.setAttribute('aria-label', '关闭导航菜单');
+        button.setAttribute('aria-label', button.dataset.close);
       };
       const syncVariant = () => {
-        header?.classList.toggle('site-header--landing', window.location.pathname === '/');
+        header?.classList.toggle('site-header--landing', ['/', '/en/'].includes(window.location.pathname));
       };
       const normalizePath = (value) => {
         const url = new URL(value, window.location.origin);
@@ -143,8 +162,8 @@ const navItems = site.nav;
           const isMatch = Boolean(
             currentPath &&
               targetPath &&
-              (targetPath === '/'
-                ? currentPath === '/'
+              ((targetPath === '/' || targetPath === '/en')
+                ? currentPath === targetPath
                 : currentPath === targetPath || currentPath.startsWith(`${targetPath}/`)),
           );
           return { link, item, isMatch, targetPath };

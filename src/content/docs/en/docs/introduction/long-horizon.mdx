@@ -1,0 +1,185 @@
+---
+navGroup: Advanced use
+sidebar:
+  order: 15
+title: Run long-running tasks
+description: ""
+---
+
+# How OpenDesk tracks a goal
+If a task requires many steps, frequent result checks, or may take a long time to complete, you can create a **Goal** for it.
+
+At the end of each run, OpenDesk checks whether it has met your goal. It continues automatically until the work is complete or it needs a decision from you.
+
+## When to use a goal
+Choose a task with a clear outcome that the model can verify as it works. Look for these characteristics.
+
+- **Clear success criteria**. You can describe the expected outcome in one sentence.
+  Examples include passing all tests, following a naming convention for every file, including all required sections in a document, or clearing a queue.
+- **Multiple steps**. The task takes several attempts or requires corrections along the way.
+- **Verifiable results**. The model can check its work against your criteria.
+
+For example:
+
+- Migrate old API calls to the new interface until all call points compile and pass tests.
+- Split large files into focused modules until each module does not exceed the line count or size budget.
+- Review the 15 résumé PDFs in `~/Recruitment/`, identify candidates who meet the specified criteria, and produce a comparison table.
+
+## Use Goal in the Desktop Workspace
+
+### Create Goal
+
+If the current task requires continuous progress until a goal is reached, you can click on "Create Goal" below the input box. After clicking, the task progress area on the right will automatically expand. You can describe what you want OpenDesk to accomplish in this area, then click "Start Tracking".
+
+![Create Goal](../../../../../assets/images/en/advanced/long-horizon/goal/gui_create_goal.png)
+
+
+### Check the execution progress
+
+After creation, the "Task Progress" area on the right will display the current target and execution status. You can view the following information in the panel:
+
+- **Pending Tasks**: Goal-generated task list, with each item showing the execution status (In Progress/Completed/Skipped) and cumulative time spent.
+- **Current Target**: The target text being tracked, along with its revised version number and attempt count.
+- **Latest Evaluation**: The result and basis of the most recent goal assessment (will only appear after the assessment occurs).
+- **Timeline**: Goal creation, editing, and completion records, with each entry including a timestamp, goal content, and the original goal (if modified).
+
+![Check Goal Status](../../../../../assets/images/en/advanced/long-horizon/goal/gui_track_goal.png)
+
+Before each round ends, OpenDesk checks whether it has reached the goal. A status message appears in the conversation and sidebar while it checks.
+
+![Evaluate Goal](../../../../../assets/images/en/advanced/long-horizon/goal/gui_evaluate_goal.png)
+
+After the evaluation is completed, the "Recent Evaluation" area will display detailed results:
+
+- **Target Assessment Conclusion**: Achieved, Not Achieved, or Blocked;
+- **Evidence**: The evidence OpenDesk used to decide whether the goal was met, such as line count statistics, build results, test outputs, etc.
+
+If the goal is still open, OpenDesk starts the next round. If it is blocked, open the evidence to see why, then adjust the goal or the execution environment.
+
+When the goal is achieved, it automatically enters the "Completed" state. At this point, you can create a new goal to follow up using the "Create Goal" button on the right-side panel.
+
+![Assess Goal](../../../../../assets/images/en/advanced/long-horizon/goal/gui_complete_goal.png)
+
+### During execution, supplement information
+
+When a Goal is executing, you can continue to send plain text messages. These text messages will be enqueued by default and can be sent immediately or wait in the queue to be sent after the current Goal execution completes.
+
+![Add Supplementary Information](../../../../../assets/images/en/advanced/long-horizon/goal/gui_goal_supplement_queue.png)
+
+If you choose **Steer**, the text message will be added as supplementary information to the current Goal, rather than a new independent task. OpenDesk will read the supplementary content after the current tool execution and continue to advance based on it.
+![Execute Supplemental Information](../../../../../assets/images/en/advanced/long-horizon/goal/gui_goal_supplement.png)
+
+Note that during the execution of a Goal, images and attachments cannot be added as supplementary information. You can first provide the requirements in text, or pause or clear the Goal before sending the attachments as you would for a regular task.
+
+### Modify and Control Goal
+
+In the right-side "Task Progress" area, you can perform the following operations:
+
+- **Edit**: Modify the current target. Upon saving, OpenDesk will proceed based on the new target while retaining the existing task context.
+- **Pause**: Stop the current Goal's execution while retaining the target and existing progress.
+- **Resume**: Continue advancing Goal(s) that have been paused or blocked (only displayed in paused or blocked states).
+- **Clear**: Exit Goal control. After clearing, OpenDesk will no longer automatically continue this Goal.
+
+![Edit Goal](../../../../../assets/images/en/advanced/long-horizon/goal/edit_goal.png)
+
+In edit mode the panel shows a text field and Save and Cancel buttons. The timeline records the original and revised goals so you can review the change later.
+
+## Use Goal in the CLI
+
+### Create Goal
+
+In the CLI, input `/goal <goal>`:
+
+![cli create goal](../../../../../assets/images/en/advanced/long-horizon/goal/cli_create_goal.png)
+
+If there are no tasks currently, OpenDesk will automatically create a task and start executing the Goal.
+
+If a task already has an unfinished goal, entering a different `/goal <objective>` in the CLI prompts you to update it. Confirm to continue with the new objective.
+
+![cli update goal](../../../../../assets/images/en/advanced/long-horizon/goal/cli_edit_goal.png)
+
+The CLI will show a comparison between the current Goal and the new Goal, and provide "Modify Goal" and "Cancel" options. Selecting "Modify Goal" will proceed with the current execution under the new goal.
+
+### Check the execution progress
+
+After the Goal is created, the CLI will display the Goal panel, which contains the following information:
+
+- **Objective**: The current target text being tracked;
+- **Status**: The current status of the Goal (in progress/completed, etc.);
+- **Elapsed time** shows the total time since the goal was created.
+- **Token Count**: The number of Tokens consumed during the execution of the current Goal;
+- **Latest Evaluation**: The result and basis of the latest evaluation (if an evaluation has already occurred).
+
+![cli to view goal](../../../../../assets/images/en/advanced/long-horizon/goal/cli_new_goal.png)
+
+Before the end of each work cycle, the CLI displays the evaluation process and results. If the goal has not been met, OpenDesk will automatically start the next cycle. Upon completion of the Goal, the CLI panel will show a "Completed" status, along with the conclusion and evidence of the most recent evaluation.
+
+![cli Complete Goal](../../../../../assets/images/en/advanced/long-horizon/goal/cli_complete_goal.png)
+
+
+
+### During execution, supplement information
+
+Type a plain-text follow-up while the goal is running. With the default follow-up behavior, press **Ctrl+Enter** to steer the current task or **Enter** to queue the message.
+
+![Follow-up instructions added to a running CLI goal](../../../../../assets/images/en/advanced/long-horizon/goal/cli_supplement_goal.png)
+
+The prompt below the goal panel shows the active keyboard shortcuts.
+
+Send follow-up messages as text while a goal is running. To send an image or file, pause or clear the goal first.
+
+### Manage Goal using commands
+
+To view all Goal-related commands, input `/goal help` in the CLI.
+
+![cli goal help](../../../../../assets/images/en/advanced/long-horizon/goal/cli_goal_help.png)
+
+The following commands are available:
+
+- `/goal help`: View the Goal command help.
+- `/goal <goal>`: Create a Goal; when there is an existing unfinished Goal, use it to modify the goal.
+- `/goal pause`: Pause the current Goal and retain the progress.
+- `/goal resume`: Resume a paused or blocked Goal.
+- `/goal clear`: Clear the current Goal and stop automatic follow-up.
+
+You can also enter the same `/goal` commands in the Desktop message box.
+
+## The status and operational mode of Goal
+
+You may see the following status:
+
+- **In Progress**: OpenDesk is continuously working on tasks around the Goal.
+- **Paused**: Goal has been manually paused and can be resumed.
+- **Blocked**: OpenDesk is temporarily unable to proceed. Common causes include needing user input, permissions, credentials, or changes in external states. The Goal can be resumed after the issue is resolved.
+- **Completed**: OpenDesk has verified that the goal was met and ended automatic execution.
+- **Removed**: The Goal control has been removed and will not automatically continue.
+
+Before each round of execution ends, OpenDesk evaluates the Goal by considering the current conversation, Todo progress, and file changes, etc.
+
+1. If the goal has not been achieved, OpenDesk will proceed to the next round based on the evaluation results.
+2. If you need to intervene, the Goal will enter a "Blocked" state.
+3. If the goal has been achieved, it will enter the "Completed" state.
+
+
+## Write more achievable Goals
+
+A good Goal should specify the final deliverable, scope of work, and checkable criteria for completion.
+
+Ambiguous goal:
+
+```text
+/goal Optimize this project
+```
+
+More Specific Goals:
+
+```text
+/goal Improve home page load performance, address each Lighthouse finding, run the project tests, and summarize the changes.
+```
+
+Suggestion:
+
+- Clearly define what will be delivered ultimately;
+- Describe the scope that cannot be changed or the constraints.
+- Add verifiable conditions such as testing, building, and link checking;
+- Avoid vague descriptions like "continue optimizing" or "try our best," which lack clear endpoints.

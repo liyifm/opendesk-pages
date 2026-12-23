@@ -1,0 +1,141 @@
+---
+navGroup: User manuals
+sidebar:
+  order: 24
+title: Desktop quick start
+description: "Quick Start for OpenDesk Desktop"
+---
+
+import EnglishWalkthrough from '../../../../../../components/EnglishWalkthrough.astro';
+
+# Quick Start
+
+Get Started with OpenDesk in 5 Minutes and Complete Your First Task.
+
+---
+
+## 1. Start OpenDesk
+
+Double-click the OpenDesk icon to enter the main interface.
+
+| Region | Feature |
+|------|------|
+| **Sidebar** | Task list supports search, with settings entry at the bottom. |
+| **Conversation Area** | Core Interaction Area: Task Title Bar + Message List + Input Box |
+| **Result Area** | Right Panel: Displays generated files, execution steps, and file changes; can be expanded/collapsed, and also exported as a file. |
+
+---
+
+## 2. Create your first task
+
+OpenDesk understands natural language—just describe your needs in one sentence.
+
+<EnglishWalkthrough name="first-desktop-task" title="Research AI agent announcements and export the results to CSV">
+  Ask OpenDesk to find three announcements with dates and sources. Queue a follow-up request to save the results, then open the CSV file in the workspace.
+</EnglishWalkthrough>
+
+### Enter task description
+
+Example:
+
+- Check my schedule for today.
+- "Organize my emails for today and summarize the content."
+- "Analyze the code structure of this project to help me understand its architecture."
+
+### Optional: Choose the workspace directory
+
+1. Click the "Select Folder" button in the lower right corner of the input box
+2. Choose the directory to use for the current task
+3. OpenDesk will read and process files based on this directory.
+
+### Add context (optional)
+
+| Method | Explanation |
+|------|------|
+| `@` mention | Reference files, documents, rules, and other contextual information |
+| Paste screenshot | `Ctrl/Cmd + V` to paste images from the clipboard directly |
+| Upload file | Drag files into the input box |
+| Supplementary notes | Clearly define the objectives, scope, constraints, and expected outputs in the task description. |
+
+Useful details to include:
+- **Objective**: What content to generate or what files to process
+- **Input**: Data to be analyzed, reference documents
+- **Output Format**: What format of the result are you expecting?
+- **Constraints**: Style requirements, word count limits, etc.
+
+---
+
+## 3. Follow the task
+
+After the task is created:
+
+1. A new task appears in the left task list.
+2. The conversation area continuously displays the execution process and output content.
+3. The results area displays the generated files and execution steps.
+4. Send a follow-up or start other tasks in parallel.
+
+The display content in the conversation area includes:
+
+- ✅ OpenDesk's response content
+- 🔄 Execution Phase Description (e.g., "Analyzing Data", "Generating Report")
+- 📊 Summary of generated results
+- 📝 Expandable intermediate steps
+
+---
+
+## 4. Review task results
+
+The result area on the right side includes three types of views:
+
+### Generated files
+
+The main files generated for this task: documents (Markdown / Word), data files (CSV / Excel), images (charts / screenshots), etc.
+
+### Change View
+
+Review additions, deletions, and modifications in the highlighted file diff.
+
+### Memory View
+Automatically maintained structured memory files during the current task execution, usable for subsequent context compression.
+
+---
+
+## Continue the conversation
+
+You can refine the result in the same conversation. For example:
+
+- "Add a pie chart showing each category’s share."
+- "Make the font a bit larger"
+- "Export as PDF format"
+- Add an execution summary section.
+
+OpenDesk retains the task context so you can refine the result without repeating the background.
+
+---
+
+## 6. Run tasks in parallel
+
+Click **New Task** to create multiple tasks that will run in parallel. You can search for tasks, manage them by folders, check their status and timing in the sidebar.
+
+---
+
+## 7. Try these tasks
+
+| Category | Task Description |
+|------|---------|
+| File Management | Create a `README.md` in the current directory that introduces this project. |
+| Data Analysis | "Analyze this CSV file and tell me how many rows of data it contains and which fields it includes." |
+| Code comprehension | "Read the project's README file and summarize the main features of the project." |
+| Information Retrieval | "Search for the latest articles about AI Agent" |
+
+---
+
+## Encountered issues?
+
+1. Check the [FAQ](/en/docs/manual/desktop/faq/)
+2. Refer to [Best Practices](/en/docs/manual/desktop/best-practices/)
+3. Ask questions on the OpenHarmony Community Forum
+
+---
+
+*Next: [Function Guide](/en/docs/manual/desktop/tools/) or [Skill System](/en/docs/manual/desktop/skills/)*

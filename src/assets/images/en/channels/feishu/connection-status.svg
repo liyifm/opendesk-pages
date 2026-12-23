@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 232" role="img" aria-labelledby="title desc">
+  <title id="title">Check the Feishu connection</title>
+  <desc id="desc">After restarting OpenDesk, look for a ready notification in the upper left and the Feishu indicator in the status bar.</desc>
+  <rect width="640" height="232" rx="16" fill="#f7f8f5"/>
+  <g font-family="system-ui, sans-serif" fill="#18332d">
+    <text x="28" y="42" font-size="24" font-weight="650">After restarting OpenDesk</text>
+    <path d="M40 84v84" fill="none" stroke="#acc6bb" stroke-width="3"/>
+    <g fill="#176450"><circle cx="40" cy="84" r="8"/><circle cx="40" cy="168" r="8"/></g>
+    <text x="66" y="91" font-size="21" font-weight="600">Upper-left notification</text>
+    <text x="66" y="120" font-size="19">The default Feishu channel reports that it is ready.</text>
+    <text x="66" y="175" font-size="21" font-weight="600">Status bar</text>
+    <text x="66" y="204" font-size="19">Look for the green dot beside Feishu.</text>
+  </g>
+</svg>

@@ -1,0 +1,137 @@
+---
+navGroup: User manuals
+sidebar:
+  order: 28
+title: Desktop best practices
+description: "Practical guidance for describing tasks, reviewing changes, and following up in OpenDesk."
+---
+
+# Best Practices
+
+---
+
+## Describe your task
+
+**Core Principle:** Tell OpenDesk what you want, not how to do it. It will plan the execution path on its own.
+
+| Key Points | ✅ Recommendation | ❌ Avoid |
+|------|---------|---------|
+| Clarify the objective | "Generate data analysis reports with charts" | 'reading files, analyzing data, plotting graphs, writing reports' |
+| Specify constraints | “Use Markdown, write 500–800 words, and use a technical documentation style.” | No format or scope specified |
+| A task should focus on one thing. | Task 1: Analyze CSV → Task 2: Generate Report | "Analyze CSV and send email notifications to the team" |
+
+## Provide context
+
+| Method | Example |
+|------|------|
+| **Upload Files** | Upload CSV for analysis, upload code for review, and upload templates for content generation |
+| **Specify Working Directory** | "Analyze the code architecture of the codebase in the /path/to/project directory" |
+| **Quote Existing Content** | "Based on the conclusions from the previous analysis report, please supplement the competitive analysis chapter." |
+| **Additional Background Information** | What is the tech stack, what is the project used for, and what are the requirements? |
+
+**Example Background Information**:
+```
+Write an API endpoint for the following project:
+- Project: e-commerce administration system
+- Stack: Node.js, Express, and MongoDB
+- Purpose: product inventory management
+- Requirements: create, read, update, delete, and bulk operations
+```
+
+## Work efficiently
+
+### Ask in plain language
+
+Describe what you want to do in your own words. For example:
+
+- ✅ “Check today’s email.” / “Add a meeting at 3 PM tomorrow.” / “Search my notes for mentions of AI.”
+- ❌ No need to manually call any API or specify the tool name
+
+### Review complex or high-risk tasks in stages
+
+```
+Step 1: “Analyze the code and list issues that need refactoring.” → Review the list.
+Step 2: “Refactor the three highest-priority issues.” → Review the changes.
+Step 3: “Run the tests to verify the changes.” → Review the test results.
+```
+
+### Automated Decomposition of Large Tasks
+
+Complex tasks in OpenDesk will be automatically split into steps:
+
+```
+You: “Analyze this large project and document it.”
+OpenDesk:
+├── Step 1: Explore the project structure
+├── Step 2: Analyze the core modules
+└── Step 3: Write the architecture document
+```
+
+## Follow up on a task
+
+After the task is completed, you can directly add more requirements to maximize efficiency:
+
+| Key Points | Explanation |
+|------|------|
+| **Based on Existing Content Adjustments** | Direct what needs to be changed without retelling the background. |
+| **Specify Exact Location** | "Add performance analysis in Chapter Three" "Modify error handling in the authentication module" |
+| **Fine-tuning is better than starting from scratch** | Small changes → follow-up iteration; major direction changes → re-description |
+
+| Method | Efficiency | Scenarios for Application |
+|------|------|---------|
+| Follow-up requests | High | Refinements, additions, and format changes |
+| Rephrase | Low | New Direction, Different Goals |
+
+## Review sensitive operations
+
+| Key Points | Suggest |
+|------|------|
+| **Risk operations will prompt for confirmation** | Deleting files/directories, overwriting files, sending emails, etc. —— will prompt you to confirm first. |
+| **Backup important files in advance** | "Backup the original file before making any configuration changes." |
+| **Clarify the Scope of Operations** | "Clean up temporary files but do not delete log files," "Restructure without changing the external interface." |
+
+## Save time on recurring work
+
+| Skill | Example |
+|------|------|
+| **Create Template** | Fixed-format Weekly Report/Review Report/Meeting Minutes —— Describe a template that can be reused afterward |
+| **Utilize Long-Term Memory** | Let it remember your preferences (language style, document format, coding conventions) for consistency across sessions. |
+| **Parallel Multitasking** | Execute multiple independent tasks in parallel to save time. |
+| **Follow up** | Ask for changes to the existing result without repeating the original request. |
+
+## Common mistakes
+
+| Misconceptions | How can improvements be made? |
+|------|---------|
+| Give a vague request, such as “Help me with my files.” | Specific: "Organize the Downloads directory by moving files into subfolders based on their types." |
+| Ask it to do something it can't | Understand the capability boundaries: unable to operate websites that require login and have no API, unable to process binary raw data |
+| Skip the execution process and go straight to the results. | Review the steps to check that OpenDesk understood your request before using the result. |
+| Fails to check risky operations | Phased confirmation of important tasks, review change content one by one |
+
+## Quick Reference Card
+
+| dimension | ✅ Recommendation | ❌ Avoid |
+|------|---------|--------|
+| **Describe the Task** | State the objective + Provide constraints | List execution steps / Ambiguous requirements |
+| **Context Provided** | Upload file + Specify directory + Fill background | Let it guess your intent |
+| **Interaction Methods** | Describe the requirements in natural language | Manually invoke underlying interfaces |
+| **Task Management** | Break down major tasks into phases for confirmation | Leaving a large task unattended |
+| **Iteration Method** | Fine-tune the existing results for a more precise outcome | Every time describe it from scratch |
+| **Security Awareness** | Backup first + Define scope + Confirm actions | Skip confirmation and execute directly |
+| **Efficiency Habits** | Create templates + Leverage memory + Parallel execution | Repeat inputting the same description |
+
+## Quick Scenario Reference
+
+| Scenario | Key Points |
+|------|---------|
+| Generate documentation | Provide templates + format requirements + word count limits |
+| Code refactoring | Define the scope, review each stage, and run tests. |
+| Data Analysis | Upload file + Specify output format + Ask for additional dimensions |
+| Batch Processing | Specify directory + Set constraints + Confirm operation scope |
+| Email processing | Clarify the operation type + Confirm the content to send |
+| Schedule | Specify the time, participants, and reminders. |
+| Network search | Clarify the keywords + result quantity requirement |
+
+---
+
+*Return: [CLI Usage Manual](/en/docs/manual/cli/) | View: [Frequently Asked Questions](/en/docs/manual/desktop/faq/)*

@@ -1,0 +1,102 @@
+---
+navGroup: Plugin development
+sidebar:
+  order: 47
+title: Register MCP servers
+description: "Register local stdio or remote sse/streamableHttp MCP Server in the plugin, supporting static declaration and dynamic registration."
+---
+
+The MCP plugin can register a local stdio Server or a remote sse/streamableHttp Server. The MCP contributed by the plugin will appear in the GUI MCP Manager, with the source prioritizing the plugin's `displayName` (supporting localized object format, parsed according to the current interface language), falling back to the plugin `id` when not declared. Such configurations are owned by the plugin and thus read-only in the MCP Manager; plugins should be started/stopped or configurations modified through the plugin center.
+
+## stdio parameter
+
+| field | Type | Required | Explanation |
+| --- | --- | --- | --- |
+| `name` | `string` | Yes | Server name cannot be empty |
+| `transport` | `stdio` | Yes | Transmission Type |
+| `command` | `string` | Yes | Executable commands; it is recommended to use portable commands like `node`. |
+| `args` | `string[]` | No | command parameters |
+| `cwd` | `string` | No | Working directory |
+| `env` | Record&lt;string, string&gt; | No | Server Process Environment Variables |
+
+## Remote Server Parameters
+
+| field | Type | Required | Explanation |
+| --- | --- | --- | --- |
+| `name` | `string` | Yes | Server Name |
+| `transport` | `sse` or `streamableHttp` | Yes | Remote transport type |
+| `url` | `string` | Yes | Valid absolute URL |
+| `headers` | Record&lt;string, string&gt; | No | Headers to be included when establishing a connection |
+
+## Example using MCP with SDK
+
+~~~js
+import { definePlugin } from '@bitclub.ai/opendesk-plugin-sdk';
+
+export default definePlugin({
+  id: 'project-mcp',
+  capabilities: ['mcp'],
+  setup(ctx) {
+    return ctx.mcps.registerServer({
+      name: 'project-files',
+      transport: 'stdio',
+      command: 'node',
+      args: ['./mcps/server.mjs'],
+      cwd: ctx.pluginDir,
+      env: {
+        OPENDESK_PLUGIN_ID: ctx.pluginId
+      }
+    });
+  }
+});
+~~~
+
+## MCP example without the SDK
+
+~~~js
+export default {
+  id: 'project-mcp',
+  capabilities: ['mcp'],
+  setup(ctx) {
+    return ctx.mcps.registerServer({
+      name: 'project-files',
+      transport: 'stdio',
+      command: 'node',
+      args: ['./mcps/server.mjs'],
+      cwd: ctx.pluginDir,
+      env: {
+        OPENDESK_PLUGIN_ID: ctx.pluginId
+      }
+    });
+  }
+};
+~~~
+
+`mcp-server.mjs` must be located in the plugin directory and implement the corresponding MCP Server; alternatively, you can use `sse` or `streamableHttp` and provide a remote `url`.
+
+## Static MCP declaration
+
+MCP also supports static declaration with `resources.mcpServers` (refer to the resource parsing rules in the [Plugin Structure Overview](/en/docs/dev/plugins/)). The following `opendesk.plugin.json` is equivalent to the dynamic registration above:
+
+~~~json
+{
+  "schemaVersion": 1,
+  "id": "project-mcp",
+  "entry": "./index.mjs",
+  "apiVersion": 1,
+  "capabilities": ["mcp"],
+  "resources": {
+    "mcpServers": [
+      {
+        "name": "project-files",
+        "transport": "stdio",
+        "command": "node",
+        "args": ["./mcps/server.mjs"],
+        "cwd": "."
+      }
+    ]
+  }
+}
+~~~
+
+Static declarations are automatically loaded by `pluginmgr` before `setup(ctx)`, suitable for configuring fixed Servers; dynamic registration is suitable for plugins that need to read `ctx.options` or choose Servers based on configuration. Both methods can be used simultaneously, but do not register the same named Server twice.

@@ -1,4 +1,6 @@
 ---
+import { getCollection } from 'astro:content';
+import { localPath } from '../../lib/docs-locale.mjs';
 import MobileMenuFooter from 'virtual:starlight/components/MobileMenuFooter';
 import SidebarPersister from '@astrojs/starlight/components/SidebarPersister.astro';
 import SidebarSublist from '@astrojs/starlight/components/SidebarSublist.astro';
@@ -13,14 +15,34 @@ function collectHrefs(entry: SidebarEntry): string[] {
 }
 
 // 当前页面是否处于开发文档分区（/docs/dev/*）。
-const isDevSection = Astro.url.pathname.startsWith('/docs/dev/');
+const isDevSection = localPath(Astro.url.pathname, 'zh-CN').startsWith('/docs/dev/');
 
 // 使用文档与开发文档各自独立的导航：按顶层分组归属过滤侧边栏。
-const sectionSidebar = sidebar.filter((entry) => {
+let sectionSidebar = sidebar.filter((entry) => {
   const hrefs = collectHrefs(entry);
-  const belongsToDev = hrefs.some((href) => href.startsWith('/docs/dev/'));
+  const belongsToDev = hrefs.some((href) => localPath(href, 'zh-CN').startsWith('/docs/dev/'));
   return isDevSection ? belongsToDev : !belongsToDev;
 });
+if (Astro.locals.starlightRoute.locale === 'en') {
+  // English navigation follows published English entries, independently of the Chinese menu.
+  const section = isDevSection ? 'dev' : 'user';
+  const docs = await getCollection('docs', ({ id }) =>
+    id.startsWith('en/docs/') && (id === 'en/docs/dev' || id.startsWith('en/docs/dev/') ? 'dev' : 'user') === section
+  );
+  const groups = new Map<string, SidebarEntry[]>();
+  for (const doc of docs.sort((a, b) => (a.data.sidebar?.order ?? Infinity) - (b.data.sidebar?.order ?? Infinity))) {
+    const href = '/' + doc.id + '/';
+    const group = doc.data.navGroup ?? 'Guides';
+    const links = groups.get(group) ?? [];
+    links.push({ type: 'link', label: doc.data.title, href, isCurrent: href === Astro.url.pathname, attrs: {}, badge: undefined });
+    groups.set(group, links);
+  }
+  sectionSidebar = Array.from(groups, ([label, entries]) => ({
+    type: 'group', label, entries, collapsed: false, badge: undefined,
+  }));
+
+}
+
 ---
 
 <SidebarPersister>

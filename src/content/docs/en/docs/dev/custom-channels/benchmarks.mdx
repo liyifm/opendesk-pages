@@ -1,0 +1,114 @@
+---
+navGroup: Custom distribution channels
+sidebar:
+  order: 62
+title: Host a benchmark catalog
+description: "Source for Your Own Benchmark Suite: Documentation on List Format and Benchmark Suite Archive (dataset.json / track / case) Specifications"
+---
+
+The evaluation suite channel is the source of content for evaluation apps: a list in JSON format hosted at an http(s) address. Evaluation apps pull the list and display downloadable evaluation suites. Users can download the compressed package via the main process upon clicking. Starting from version 0.3.10, custom channels can be added in settings, suitable for teams to release internal evaluation suites or adapt third-party benchmarks.
+
+## Preparation Work
+
+1. Package the benchmark suite into a compressed archive (`.zip` / `.tar.gz` / `.tgz` / `.tar`), with the package structure as described in the following "Benchmark Suite Archive Format".
+2. Write the manifest JSON (referred to as the "manifest format" hereafter);
+3. Place the manifest and the package archive on the same HTTP server, and it is recommended to use a relative path to the manifest for the package URL.
+4. In **Settings → Channel Settings → Evaluation Set Channel**, add the channel by filling in the name and list address. Network-based strict parsing of the list will occur before saving, and any malformed entries will prevent the save from succeeding.
+
+Each enabled channel gets its own tab in the benchmark app. The catalog shows a download action and installation status for each suite (not installed, update available, or installed). All evaluation history is stored locally, independently of the channel.
+
+## List format
+
+The top-level list is an array, with each element describing a benchmark suite.
+
+~~~json
+[
+  {
+    "id": "workbuddy-bench",
+    "name": "WorkBuddy Bench",
+    "description": "Office, Code, and Web tracks for WorkBuddy Bench.",
+    "homepage": "https://github.com/example/workbuddy-bench",
+    "version": "0.2.0",
+    "downloadUrl": "packages/workbuddy-bench-0.2.0.zip",
+    "tracks": [
+      { "id": "office", "name": "Office", "description": "Office document processing cases" },
+      { "id": "code", "name": "Code", "description": "Repository-level software engineering cases" }
+    ]
+  }
+]
+~~~
+
+| field | Type | Required | Explanation |
+| --- | --- | --- | --- |
+| `id` | `string` | Yes | Stable identifier for the benchmark suite, **unique within the same channel** and unchanged with version updates; duplicate IDs retain only the first occurrence. |
+| `downloadUrl` | `string` | Yes | The package URL must be for a `.zip` / `.tar.gz` / `.tgz` / `.tar` file; it can be a relative path from the manifest. |
+| `name` | `string` | Yes | Test Suite Name, displayed in the list card and test history |
+| `description` | `string` | No | Description |
+| `homepage` | `string` | No | Evaluation Suite official website address, detail page rendered as a link |
+| `version` | `string` | No | Evaluation set version; list item requires valid SemVer (e.g., `0.2` would be rejected, use `0.2.0`). Cards display "Update Available" when the list version is higher than the installed version. |
+| `tracks` | `array` | Yes | track overview, non-empty array; each item is an object `{ id, name, description }`, with either `name` or `id` declared. `id` corresponds to the directory name of the track within the package. |
+
+As with plugin manifests, the app skips invalid entries and logs a warning during normal loading. It validates the entire manifest when you add a channel. An HTTPS manifest must use HTTPS download URLs. The app caches the manifest for five minutes. Select Refresh in the benchmark app to fetch it immediately.
+
+The official benchmark registry channel [OpenDesk-Community/official-benchmark-registry](https://gitcode.com/OpenDesk-Community/official-benchmark-registry) is an actual in-use complete list (in top-level array form, currently including WorkBuddy Bench, WebVoyager, BrowseComp, SWE-bench Lite, etc. benchmarks) archived within the same repository under relative paths. It can serve as a comprehensive reference for self-built channels.
+
+## Evaluation suite archive format
+
+Directory structure after decompressing the package:
+
+~~~text
+<benchmark-root>/
+├── dataset.json                 # Benchmark suite manifest (place in the root directory of the compressed package, or the only first-level subdirectory)
+└── tracks/
+    ├── office/                  # track directory_name = list tracks[].id
+    │   ├── track.json           # Optional: ```{ "name": "...", "description": "..." }```
+    │   ├── invoice-extract/     # Case directory (its name is the caseId)
+    │   │   ├── case.json        # Case Definition
+    │   │   ├── run.md           # Run Prompt
+    │   │   ├── verify.md        # Verify prompt words
+    │   │   └── run-prepare.sh   # Optional: Pre-run Preparation Script
+    │   └── ...
+    └── code/
+        └── ...
+~~~
+
+Key points:
+
+- Unpack the file and prioritize finding `dataset.json` in the root directory; if not found there, look for it in the first-level subdirectories (allowing the archive to have an additional layer of directories).
+- Each first-level subdirectory under the `tracks/` directory is a track (must include `track.json`, which can be an empty object). Compatible syntax: If there is no `tracks/` layer, scan the first-level subdirectories of the directory containing `dataset.json` for `track.json`.
+- display the tracks in the order declared in `dataset.json` under the `tracks` section, with any undeclared tracks appended at the end; each first-level subdirectory containing a `case.json` file represents a test case.
+
+### dataset.json
+
+| field | Type | Required | Explanation |
+| --- | --- | --- | --- |
+| `name` | `string` | Yes | Benchmark Suite Name |
+| `tracks` | `array` | Yes | track declaration, non-empty array. Each item can be a string (track name) or an object `{ id, name, description }`; for the object, either `name` or `id` must be provided. |
+| `version` | `string` | No | Version Number: Evaluation sets installed from channels must be valid SemVer; otherwise, import fails (free-form versions are only tolerated when reading local historical data). |
+| `description` | `string` | No | Description |
+| `homepage` | `string` | No | Official website address (compatible with `url` / `website` aliases) |
+
+### case.json
+
+For each case, run the optional setup script and start the task with the execution prompt. The evaluator model uses the verification prompt to assign a score from 0 to 1. Multiply that score by the case weight to get its contribution to the total.
+
+| field | Type | Required | Explanation |
+| --- | --- | --- | --- |
+| `name` | `string` | No | Example display name; also accepts `title`, defaults to directory name (caseId) |
+| `score` | `number` | No | Test case weight (also accepts `points` / `weight`), used for weighted aggregation, default 1 |
+| `runPrompt` | `string` | No | Run prompt file path (relative to the test case directory), also accepts `runInstruction`, default `run.md`; the file must exist. |
+| `verifyPrompt` | `string` | No | Path to the verification prompt. Also accepts `verifyInstruction` and defaults to `verify.md`. The file must exist. |
+| `runPrepare` | `string` | No | Run preparation script (relative to the test case directory), also accepts `runScript`; automatically detects `run-prepare.sh` if not declared, but a declared file must exist. |
+| `verifyPrepare` | `string` | No | Verification prep script, also accepts `verifyScript`; defaults to auto-detecting `verify-prepare.sh` if not declared. |
+| `runTimeoutSec` | `number` | No | Timeout (seconds), default 1800 (compatible with `timeoutSec`) |
+| `prepareTimeoutSec` | `number` | No | Time limit for running the preparation script, in seconds (default 3600) |
+| `verifyTimeoutSec` | `number` | No | Timeout for validation (seconds), default 1800 |
+
+## Local debugging
+
+~~~bash
+# Replace the official list with a local JSON file (effective for this session)
+OPENDESK_BENCHMARK_CATEGORY=D:/bench/category.json opendesk
+~~~
+
+When pointing to a local JSON file, each read directly fetches from the file, with changes taking effect immediately; relative download paths for list items are parsed based on the directory of the list file, and plain HTTP download addresses are also allowed. Environment variables can similarly point to HTTP(s) addresses of self-built services.
